@@ -4,7 +4,7 @@ Written 2026-12-02 by the planning session, for the session that starts the buil
 
 ## State
 
-Planning is finished. There is no application code. The repo contains only documentation, and at the time of writing none of it was committed (branch `master`, one empty initial commit).
+Planning is finished. There is no application code. The repo contains only documentation, committed on `master`. There is no remote.
 
 ## Read first
 
