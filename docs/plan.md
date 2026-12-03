@@ -34,12 +34,12 @@ Versions are the latest published on 2026-12-02; the machine has Node 22.19.0 an
 | Styling | Tailwind, no shadcn/ui (ADR-0007) | tailwindcss 4.3.5 |
 | Database | SQLite through Drizzle (ADR-0006) | drizzle-orm 0.45.4, drizzle-kit 0.31.11, better-sqlite3 13.2.0 |
 | Schema and validation | Zod | zod 4.6.7 |
-| Reordering | dnd-kit | @dnd-kit/core 6.3.1 |
+| Reordering | dnd-kit, the `@dnd-kit/react` line | @dnd-kit/react 0.5.3 |
 | Image resizing | sharp | sharp 0.35.6 |
 
-The SQLite driver is `better-sqlite3` (chosen in step 2; pnpm 10 needs it listed under `onlyBuiltDependencies` in `pnpm-workspace.yaml`). The dnd-kit package flavour is not decided; pick it in step 3.
+The SQLite driver is `better-sqlite3` (chosen in step 2; pnpm 10 needs it listed under `onlyBuiltDependencies` in `pnpm-workspace.yaml`). For dnd-kit, step 3 chose `@dnd-kit/react`: on 2026-12-02 the dnd-kit docs recommend it for React and label `@dnd-kit/core` with `@dnd-kit/sortable` (last published December 2024) "Legacy".
 
-Installed at scaffold (2026-12-02): next 16.5.0, react 19.3.1, tailwindcss 4.3.3 through `@tailwindcss/turbopack`, TypeScript 5.9.3 (chosen by `create-next-app`), and Vitest 5.1.2 for unit tests. Added in step 2: zod 4.6.7, drizzle-orm 0.45.4, better-sqlite3 13.2.0, and drizzle-kit 0.31.11 for generating migrations. `create-next-app` turned on Cache Components and Partial Prefetching; see ADR-0004 for what that means for the landing page.
+Installed at scaffold (2026-12-02): next 16.5.0, react 19.3.1, tailwindcss 4.3.3 through `@tailwindcss/turbopack`, TypeScript 5.9.3 (chosen by `create-next-app`), and Vitest 5.1.2 for unit tests. Added in step 2: zod 4.6.7, drizzle-orm 0.45.4, better-sqlite3 13.2.0, and drizzle-kit 0.31.11 for generating migrations. Added in step 3: @dnd-kit/react 0.5.3 (no build scripts, so no `pnpm-workspace.yaml` entry). `create-next-app` turned on Cache Components and Partial Prefetching; see ADR-0004 for what that means for the landing page.
 
 ## Design source
 
@@ -228,6 +228,8 @@ src/
   app/
     (site)/page.tsx          public landing page
     admin/                   admin UI, including the preview route
+      actions.ts             server functions (saveDraft); each calls requireEditor()
+      data.ts                draft and media reads for server components
   content/
     schema.ts                Zod schema for the content document
     resolve.ts               resolveContent(document, now)
@@ -236,7 +238,7 @@ src/
   media/storage.ts           the only code that touches media files
   auth/require-editor.ts     requireEditor() and the publish check
   components/site/           one component per page section
-  components/admin/          form fields, sortable list, preview frame
+  components/admin/          the draft editor: section forms, fields, sortable list, autosave
 ```
 
 ## Decisions made while porting (build step 1)
@@ -268,11 +270,25 @@ Made by Claude on 2026-12-02; none was discussed with Kevin.
 - **Guardrails, estimated from the ported layout**, are in `schema.ts`: for example a standard slide's title is at most 32 characters (one line that truncates), bullets at most four of 36 characters, alt text at most 150 and required unless decorative, a sale slide has exactly three offers, at most eight slides and eight tiles, item ids unique within each list, schedules end after they start and are UTC ISO 8601 with a `Z`. Link targets must be `#…`, a path starting with `/`, or an http(s), mailto or tel URL; anything else, notably `javascript:`, is refused. Text is trimmed. Adjust the limits if real content needs more room.
 - **The media table is not yet used by the media route.** `/media/<id>` still finds files by id in `seed/media/`. Step 5 connects uploads, the table and storage.
 
+## Decisions made while building admin editing (build step 3)
+
+Made by Claude on 2026-12-02; none was discussed with Kevin.
+
+- **Where things live.** The admin is `/admin` (`src/app/admin/page.tsx`). Its only server function so far, `saveDraft`, is in `src/app/admin/actions.ts`. Server components read the draft and the media table through `src/app/admin/data.ts`, whose functions await `connection()` and then `requireEditor()`, so step 4's preview gets both by calling them. The seam is `src/auth/require-editor.ts`: `requireEditor()` returns the fixed demo editor `{ id: "demo-editor", name: "Demo editor" }`, and `requirePublisher()` is the separate publish check, unused until step 4. The editor is in `src/components/admin/`: `draft-editor.tsx` is the only client boundary; there is one form per page section, shared fields in `fields.tsx`, and pure, tested helpers in `document-edits.ts` and `limits.ts`.
+- **The editor holds the whole draft.** It keeps the content document in client state and validates it with `contentDocumentSchema` on every change. Autosave sends the whole document 800 ms after the last change, and only while it is valid (the store refuses anything else). So while any field is invalid nothing is saved, including valid changes elsewhere. The header then says "Not saved: N fields need fixing" with a Show button that opens the item holding the first problem and focuses it, and the item's row shows how many fields it has to fix. Leaving the page with unsaved changes asks first. Saving returns only a result; it does not re-render the page. Saving the valid parts separately was rejected: with one document it would make "what is in the draft?" hard to answer.
+- **Guardrails are read from the schema, never repeated.** Fields take their character limit and whether they are required from the Zod string schema (`minLength`, `maxLength`), and lists take their counts through `z.toJSONSchema`. Counts are shown for text limited to 300 characters or fewer, so not for links. Text allowed more than 60 characters gets a text area. The schema's length messages now read "Use N characters or fewer". A value that breaks two rules (an empty link is both missing and not a link) counts as one field to fix.
+- **Errors show as soon as a value breaks a rule**, not on blur, because there is no submit button and the content always starts valid, so every error follows the editor's own change.
+- **Reordering.** Hero buttons, promo slides and tiles are sortable lists with a drag handle. With the handle focused, Space picks an item up, the arrow keys move it, Space drops it and Escape cancels; dnd-kit's defaults announce each step to screen readers. Each list has its own drag-and-drop context. Bullets, sale details sections, coupons and fine print can be added and removed but not reordered.
+- **Adding and removing items.** Hero buttons can be added (up to four) and deleted; a new one starts enabled and empty, so the draft does not save until it has a label and a link. Promo slides and tiles can be duplicated and deleted but not created from nothing, because they need an image and uploads come in step 5. A duplicate is placed after its original, starts switched off, keeps the original's image and schedule, and gets the id `<id>-copy` (then `-copy-2`, …). Deleting a hero button, slide or tile asks in a dialog first; bullets, sections, coupons and fine-print paragraphs are removed without asking. A sale slide always has exactly three offers. Item ids are never shown.
+- **What the forms cover.** Every editable field of the seasonal strip, hero headline and hero buttons, the three slide layouts including sale details, and the tile row. Alt text and the decorative flag are editable now, because they are plain fields with a guardrail; replacing an image and setting its focal point come with uploads in step 5. The hero background is shown, not editable. Fields without a form (schedules, ids, focal points, the hero background) pass through every edit unchanged.
+- **Times in the admin are shown in `America/Los_Angeles`** (ADR-0004), for example "Draft saved Dec 2, 4:59 PM", which also makes the server and the browser render the same text. The constant is in `save-status.tsx` for now; move it to a shared module when step 5 needs it for schedules.
+- **Layout.** One column (at most 768px) with jump links to the four sections, under a sticky dark header holding the save status and a "Published page" link. Step 4 should place this column beside the preview. Below 640px the list rows wrap their switch and actions under the name and hide the layout badge.
+
 ## Build order
 
 1. **Scaffold and static port.** Create the app. Download the design's media. Port Option 1 to section components with hard-coded seed content, using the Mobile artboard for small screens. Done when the page matches Option 1 at 1440px and the Mobile artboard at 390px. **Done 2026-12-02**, checked in a browser at 1440px and 390px. The Holiday sale state and sale details were also checked by editing the seed by hand.
 2. **Schema, store and resolve.** Write the schema, the tables (draft, published versions, media), the seed, and `resolveContent` with tests. The landing page renders the published version on every request. Done when the three artboard states can be reproduced by changing stored data alone. **Done 2026-12-02.** Tests publish each state and resolve it (`src/content/store.test.ts`), and each state was also checked in a browser at 1440px after writing it straight into the SQLite rows.
-3. **Admin editing.** Forms for the seasonal strip, hero, the three slide layouts and tiles; enable and disable; reorder; guardrails; autosave to the draft. Every write calls `requireEditor()` from the first server function onward.
+3. **Admin editing.** Forms for the seasonal strip, hero, the three slide layouts and tiles; enable and disable; reorder; guardrails; autosave to the draft. Every write calls `requireEditor()` from the first server function onward. **Done 2026-12-02.** Unit tests cover the editing helpers, the limits read from the schema and `saveDraft` (including that a refused `requireEditor()` leaves the draft alone). In a browser at 1280px and 390px, under `next start`: editing, field errors and counts, Show, autosave into the SQLite draft with the published version unchanged, keyboard and pointer reordering, duplicate, delete, adding a hero button, a `javascript:` link refused, the alt-text rule, and schedules written straight into the draft surviving edits to the same items. They ran under `next start` because the `next dev` server running at the time returned 500 for every `/media/<id>` request: its static-paths worker failed to start (Windows exit code 0xC0000142), a problem with that process, not the code.
 4. **Draft, publish and preview.** The split-screen preview, Publish, Revert, and device widths.
 5. **Schedules and media.** Schedule fields, the preview date and item states; upload with resizing, alt text and focal point; image-or-video hero background.
 6. **Demo polish.** Demo reset, and a full run through the demo script.
@@ -290,4 +306,6 @@ None of these blocks the next build step.
 7. **Glossary.** The terms in `CONTEXT.md` were chosen by Claude from the design's own labels; "banner" and "card" were deliberately retired as ambiguous. Kevin has not reviewed them.
 8. **Seasonal strip on phones.** The seed uses the desktop message, which wraps to three lines at 390px. The Mobile artboard shows a shorter message ("Save in the pro shop"). Options: accept the wrap, cap the message length, or add an optional short message for phones.
 9. **Sale slide on phones.** No artboard shows it. Ported as the desktop layout stacked, it is about 1,000px tall, and because the carousel is as tall as its tallest slide, the other slides grow to match on phones while the sale is visible. Options: a compact phone layout for the sale slide (for example, offers as figures only), or letting the carousel's height follow the current slide on phones.
-10. **Still unchecked.** Which dnd-kit package is the current recommendation for a sortable list (step 3), and Drizzle's SQL Server support, only if Azure SQL becomes the production database.
+10. **Still unchecked.** Drizzle's SQL Server support, only if Azure SQL becomes the production database.
+11. **Seed alt text that does not match its photo.** The Intro to Golf Clinics slide's photo is a golfer silhouetted at sunset, and the Lessons tile's is clubs and balls on grass, but both carry alt text about an instructor coaching a small group on the putting green. Either the alt text or the photos were paired wrongly when the design was ported. Fix the seed content (step 6 at the latest) once someone confirms which photo belongs where.
+12. **Creating slides and tiles from nothing.** Step 3 only duplicates them (see above). Step 5 could add "new standard slide" and "new tile" once an image can be chosen; a sale slide or gift card slide can still only be copied from an existing one, so deleting the only sale slide means a demo reset to get one back.

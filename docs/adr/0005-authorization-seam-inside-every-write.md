@@ -11,4 +11,5 @@ Kevin decided not to invest in authentication for the demo, but to plan for it. 
 - `requireEditor()` returning a constant is deliberate, not dead code. Do not remove the calls or collapse them into a single route-level check.
 - Publishing goes through its own check, so an editor/publisher split can be added later without touching call sites.
 - Every published version records who published it and when, from day one, using the editor the seam returns.
+- In code (build step 3): the seam is `src/auth/require-editor.ts` (`requireEditor()` and the publish check `requirePublisher()`). Server functions live in `src/app/admin/actions.ts` and call it first; server components read the draft through `src/app/admin/data.ts`, which calls it too.
 - Until real auth exists, the demo must not be reachable on a public URL: anyone could edit content and upload files. If it has to be shared, add a shared password read from an environment variable first.

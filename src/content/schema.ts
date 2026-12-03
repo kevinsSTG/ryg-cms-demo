@@ -18,11 +18,13 @@ export const CURRENT_SCHEMA_VERSION = 1;
 // ---------------------------------------------------------------------------
 // Building blocks
 
+const tooLong = (max: number) => `Use ${max} characters or fewer`;
+
 /** Required text: trimmed, not empty, at most `max` characters. */
-const text = (max: number) => z.string().trim().min(1, "Required").max(max);
+const text = (max: number) => z.string().trim().min(1, "Required").max(max, tooLong(max));
 
 /** Text that may be left empty. */
-const optionalText = (max: number) => z.string().trim().max(max);
+const optionalText = (max: number) => z.string().trim().max(max, tooLong(max));
 
 const ID_PATTERN = /^[a-z0-9-]{1,64}$/;
 
