@@ -1,25 +1,36 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { DEVICES, FRAME_GUTTER, fitDevice, type DeviceId } from "./devices";
 import { ExternalIcon } from "./icons";
+import { PreviewDateControl } from "./preview-date-control";
 import {
   DRAFT_CHANNEL,
   isPreviewRenderedMessage,
+  previewUrl,
+  sameMoment,
   savedLater,
   type DraftSavedMessage,
+  type PreviewDateMessage,
 } from "./preview-messages";
 
-const PREVIEW_URL = "/admin/preview";
+/** How long the preview date must stay put before the preview follows it, so typing a date does not re-render each digit. */
+const PREVIEW_DATE_DELAY_MS = 250;
 
 /**
  * The preview: the real landing page rendered from the draft in an iframe at
- * the chosen device width, re-rendered each time a save lands.
+ * the chosen device width and preview date, re-rendered each time a save
+ * lands or the preview date changes.
  */
 export function PreviewPane({
   draftSavedAt,
+  previewDate,
+  onPreviewDateChange,
   className = "",
 }: {
   /** When the stored draft was saved, as ISO 8601: the draft the preview should show. */
   draftSavedAt: string;
+  /** The moment the preview pretends it is, as ISO 8601, or null for now. */
+  previewDate: string | null;
+  onPreviewDateChange: (previewDate: string | null) => void;
   className?: string;
 }) {
   const [deviceId, setDeviceId] = useState<DeviceId>("desktop");
@@ -54,40 +65,57 @@ export function PreviewPane({
   });
   useEffect(() => announce(), [draftSavedAt]);
 
-  // The iframe reports which draft it shows. One that loaded an older draft,
-  // because a save landed while it was loading, is told again.
+  // The preview date goes only to the preview in this pane, which moves to
+  // it without reloading; previews in other tabs keep the moment their URL
+  // names. The iframe's src never changes after it first loads, because a
+  // new src would reload it and lose its scroll position.
   const frame = useRef<HTMLIFrameElement>(null);
-  const [renderedAt, setRenderedAt] = useState<string | null>(null);
-  const onRendered = useEffectEvent((rendered: string) => {
-    setRenderedAt(rendered);
-    if (savedLater(draftSavedAt, rendered)) announce();
+  const [initialSrc] = useState(() => previewUrl(previewDate));
+  const sendPreviewDate = useEffectEvent(() => {
+    const message: PreviewDateMessage = { type: "preview-date", at: previewDate };
+    frame.current?.contentWindow?.postMessage(message, window.location.origin);
+  });
+  useEffect(() => {
+    const timer = setTimeout(() => sendPreviewDate(), PREVIEW_DATE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [previewDate]);
+
+  // The iframe reports which draft, at which moment, it shows. One that
+  // loaded an older draft, because a save landed while it was loading, is
+  // told again; so is one showing another moment.
+  const [rendered, setRendered] = useState<{ draftSavedAt: string; previewDate: string | null } | null>(null);
+  const onRendered = useEffectEvent((shown: { draftSavedAt: string; previewDate: string | null }) => {
+    setRendered(shown);
+    if (savedLater(draftSavedAt, shown.draftSavedAt)) announce();
+    if (!sameMoment(previewDate, shown.previewDate)) sendPreviewDate();
   });
   useEffect(() => {
     function onMessage(event: MessageEvent) {
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
-      if (isPreviewRenderedMessage(event.data)) onRendered(event.data.draftSavedAt);
+      if (isPreviewRenderedMessage(event.data)) onRendered(event.data);
     }
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
-  const updating = renderedAt === null || savedLater(draftSavedAt, renderedAt);
+  const updating =
+    rendered === null ||
+    savedLater(draftSavedAt, rendered.draftSavedAt) ||
+    !sameMoment(previewDate, rendered.previewDate);
 
   return (
     <section aria-label="Preview" className={`flex-col bg-[#dfe4e9] ${className}`}>
-      <div className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-white px-4">
-        <h2 className="text-sm font-semibold text-ink">Preview</h2>
-        {/* The preview date (build step 5) goes here; until then the preview shows the draft as of now. */}
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-white px-3 sm:gap-3 sm:px-4">
+        <h2 className="sr-only text-sm font-semibold text-ink sm:not-sr-only">Preview</h2>
+        <PreviewDateControl value={previewDate} onChange={onPreviewDateChange} />
         <span role="status" className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
-          {updating ? (
+          {updating && (
             <>
               <span className="size-2.5 shrink-0 animate-spin rounded-full border-[1.5px] border-line border-t-slate" aria-hidden="true" />
-              <span className="truncate">{renderedAt === null ? "Loading…" : "Updating…"}</span>
+              <span className="truncate">{rendered === null ? "Loading…" : "Updating…"}</span>
             </>
-          ) : (
-            <span className="hidden truncate sm:inline">Draft, as of now</span>
           )}
         </span>
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex items-center gap-2 sm:gap-3">
           <div role="group" aria-label="Device width" className="flex rounded-md bg-page p-0.5">
             {DEVICES.map((d) => (
               <button
@@ -106,7 +134,7 @@ export function PreviewPane({
             {device.width} px{fit.scale < 1 && ` · ${Math.round(fit.scale * 100)}%`}
           </span>
           <a
-            href={PREVIEW_URL}
+            href={previewUrl(previewDate)}
             target="_blank"
             rel="noreferrer"
             title="Open the preview in a new tab"
@@ -125,7 +153,7 @@ export function PreviewPane({
         >
           <iframe
             ref={frame}
-            src={PREVIEW_URL}
+            src={initialSrc}
             title="Preview of the draft"
             className="block origin-top-left border-0"
             style={{ width: fit.width, height: fit.height, transform: `scale(${fit.scale})` }}

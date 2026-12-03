@@ -12,17 +12,29 @@ export type ResolvedContent = {
 };
 
 /**
- * An item is visible at `now` when it is enabled and `now` falls inside its
- * schedule. The start is inclusive and the end exclusive, so an item ending at
- * midnight is gone at midnight.
+ * Where a scheduled item stands at one moment: visible, switched off by an
+ * editor, not started yet, or ended. The admin shows this beside each item;
+ * the page shows only the visible ones.
  */
-export function isVisible(item: Scheduled, now: Date): boolean {
-  if (!item.enabled) return false;
+export type ItemState = "visible" | "off" | "startsLater" | "ended";
+
+/**
+ * The state of `item` at `now`. Off wins over the schedule: an item switched
+ * off is off whatever its dates. The start is inclusive and the end exclusive,
+ * so an item ending at midnight is gone at midnight.
+ */
+export function itemState(item: Scheduled, now: Date): ItemState {
+  if (!item.enabled) return "off";
   const t = now.getTime();
   const { startsAt, endsAt } = item.schedule;
-  if (startsAt !== null && t < Date.parse(startsAt)) return false;
-  if (endsAt !== null && t >= Date.parse(endsAt)) return false;
-  return true;
+  if (startsAt !== null && t < Date.parse(startsAt)) return "startsLater";
+  if (endsAt !== null && t >= Date.parse(endsAt)) return "ended";
+  return "visible";
+}
+
+/** An item is visible at `now` when it is enabled and `now` falls inside its schedule. */
+export function isVisible(item: Scheduled, now: Date): boolean {
+  return itemState(item, now) === "visible";
 }
 
 const enabled = <T extends Toggle>(items: T[]) => items.filter((item) => item.enabled);

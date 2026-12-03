@@ -1,7 +1,8 @@
 import { tileRowSchema, tileSchema, type Tile, type TileRow } from "@/content/schema";
 import { useIssueCount } from "./context";
 import { bindFields, duplicateAt, expansionKey, removeAt, replaceAt, type FieldProps } from "./document-edits";
-import { EnabledSwitch, ImageField, TextField, UrlField } from "./fields";
+import { EnabledSwitch, TextField, UrlField } from "./fields";
+import { CROP_FRAMES, ImageField } from "./image-field";
 import { DeleteButton, DuplicateButton, ItemPanel } from "./item-panel";
 import { countLimits } from "./limits";
 import { ListHeading, SectionForm, type Expansion } from "./section-form";
@@ -85,7 +86,7 @@ function TileItem({
         </>
       }
     >
-      <ImageField legend="Image" {...field("image")} />
+      <ImageField legend="Image" frames={CROP_FRAMES.tile} {...field("image")} />
       <TextField label="Title" schema={S.title} {...field("title")} />
       <TextField label="Description" schema={S.body} {...field("body")} />
       <UrlField label="Link to" {...field("href")} />

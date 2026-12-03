@@ -1,8 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { seedContent } from "@/content/seed";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { seedContent, seedMedia } from "@/content/seed";
 
-// The server functions run against a throwaway in-memory store.
+// The server functions run against a throwaway in-memory store and media folder.
+const mediaDir = mkdtempSync(path.join(tmpdir(), "redtail-media-"));
 vi.stubEnv("CONTENT_DATABASE_PATH", ":memory:");
+vi.stubEnv("MEDIA_DIRECTORY", mediaDir);
+afterAll(() => rmSync(mediaDir, { recursive: true, force: true }));
 
 const requireEditor = vi.fn();
 const requirePublisher = vi.fn();
@@ -11,8 +17,9 @@ vi.mock("@/auth/require-editor", () => ({
   requirePublisher: () => requirePublisher(),
 }));
 
-const { publishDraft, revertDraft, saveDraft } = await import("./actions");
+const { deleteMedia, publishDraft, revertDraft, saveDraft } = await import("./actions");
 const { contentStore } = await import("@/content/store");
+const { saveMediaFile } = await import("@/media/storage");
 
 const DEMO_EDITOR = { id: "demo-editor", name: "Demo editor" };
 const PUBLISHER = { id: "publisher", name: "A publisher" };
@@ -111,5 +118,43 @@ describe("revertDraft", () => {
       published: { publishedBy: PUBLISHER.name },
     });
     expect(await saveDraft(draft.document)).toMatchObject({ ok: true, unpublishedChanges: false });
+  });
+});
+
+describe("deleteMedia", () => {
+  const upload = { id: "0123456789abcdef", name: "Spare photo", contentType: "image/webp", width: 10, height: 10, byteSize: 3 };
+  const file = path.join(mediaDir, `${upload.id}.webp`);
+
+  beforeEach(async () => {
+    if (!(await contentStore().getMedia(upload.id))) await contentStore().addMedia(upload);
+    if (!existsSync(file)) await saveMediaFile(upload.id, upload.contentType, new Uint8Array([1, 2, 3]));
+  });
+
+  it("passes the authorization seam before deleting anything", async () => {
+    requireEditor.mockRejectedValue(new Error("Not signed in"));
+    await expect(deleteMedia(upload.id)).rejects.toThrow("Not signed in");
+    expect(await contentStore().getMedia(upload.id)).not.toBeNull();
+    expect(existsSync(file)).toBe(true);
+  });
+
+  it("deletes an upload nothing uses: its row and its file", async () => {
+    expect(await deleteMedia(upload.id)).toEqual({ ok: true });
+    expect(await contentStore().getMedia(upload.id)).toBeNull();
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it("keeps media the draft uses, and says why", async () => {
+    const doc = structuredClone(seedContent);
+    doc.tileRow.tiles[0].image.mediaId = upload.id;
+    await saveDraft(doc);
+    expect(await deleteMedia(upload.id)).toEqual({ ok: false, error: "The draft uses it." });
+    expect(existsSync(file)).toBe(true);
+  });
+
+  it("never deletes seed media", async () => {
+    expect(await deleteMedia(seedMedia[0].id)).toEqual({
+      ok: false,
+      error: "It is part of the seed content, which a demo reset needs.",
+    });
   });
 });

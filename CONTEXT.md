@@ -17,6 +17,9 @@ _Avoid_: Header, navbar
 **Hero**:
 The full-height opening section with a background video or image, the headline and the hero buttons.
 
+**Hero background**:
+The video or image filling the hero. A video background also has a **poster image**, shown while the video loads and instead of it for visitors who prefer reduced motion.
+
 **Hero button**:
 One of the call-to-action links at the bottom of the hero.
 _Avoid_: CTA
@@ -100,6 +103,10 @@ _Avoid_: Expiration, expiry
 An item is visible at a given moment when it is enabled and that moment falls inside its schedule.
 _Avoid_: Active, live
 
+**Item state**:
+Where an enabled-or-not, scheduled item stands at a given moment: visible, off (not enabled), starts later, or ended. The admin shows it for the preview date, or for now.
+_Avoid_: Status (the save status means something else)
+
 **Preview**:
 The landing page rendered from the draft, shown only inside the admin.
 
@@ -109,6 +116,9 @@ The moment a preview pretends it is, used to see how schedules will play out.
 **Media**:
 An uploaded image or video file.
 _Avoid_: Asset, upload, attachment
+
+**Media library**:
+All the media the admin knows, the seed content's and uploads, where an editor chooses, uploads and deletes media.
 
 **Alt text**:
 The text alternative for an image in one specific place it is used. The same image can carry different alt text elsewhere.

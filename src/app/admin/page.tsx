@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DraftEditor } from "@/components/admin/draft-editor";
 import { sameContent } from "@/content/same-content";
+import { summarizeMedia } from "@/media/summary";
 import { readDraft, readMedia, readPublished } from "./data";
 
 export const metadata: Metadata = {
@@ -26,7 +27,8 @@ export default async function AdminPage() {
         publishedBy: published.publishedBy.name,
       }}
       unpublishedChanges={!sameContent(draft.document, published.document)}
-      media={media.map(({ id, name, width, height, contentType }) => ({ id, name, width, height, contentType }))}
+      media={media.map(summarizeMedia)}
+      renderedAt={new Date().toISOString()}
     />
   );
 }

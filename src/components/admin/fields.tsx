@@ -1,9 +1,7 @@
-import Image from "next/image";
 import type { ReactNode } from "react";
 import type { z } from "zod";
-import { imageUseSchema, linkSchema, type ImageUse, type Link } from "@/content/schema";
-import { mediaUrl } from "@/media/url";
-import { useIssue, useMedia } from "./context";
+import { linkSchema, type Link } from "@/content/schema";
+import { useIssue } from "./context";
 import { bindFields, fieldId, removeAt, type FieldProps } from "./document-edits";
 import { CloseIcon, PlusIcon } from "./icons";
 import { countLimits, textLimits } from "./limits";
@@ -175,7 +173,8 @@ export function Checkbox({ label, hint, value, onChange, path }: FieldProps<bool
 export function EnabledSwitch({ value, onChange, path, itemName }: FieldProps<boolean> & { itemName: string }) {
   return (
     <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 text-xs font-medium text-slate">
-      Enabled
+      {/* Hidden in narrow list rows, where the name needs the room; the switch keeps its accessible name. */}
+      <span className="@max-md:sr-only">Enabled</span>
       <button
         id={fieldId(path)}
         type="button"
@@ -285,57 +284,5 @@ export function StringListField({
       </button>
       {error && <p className={styles.errorText}>{error}</p>}
     </fieldset>
-  );
-}
-
-/**
- * One use of an image: which media it shows, its alt text, and whether it is
- * decorative. Replacing the image and setting its focal point come with
- * uploads.
- */
-export function ImageField({ legend, value, onChange, path }: FieldProps<ImageUse> & { legend: string }) {
-  const media = useMedia(value.mediaId);
-  const field = bindFields(value, onChange, path);
-  return (
-    <FieldGroup legend={legend}>
-      <div className="flex items-center gap-4">
-        <div className="relative h-20 w-28 shrink-0 overflow-hidden rounded bg-page">
-          <Image
-            src={mediaUrl(value.mediaId)}
-            alt=""
-            fill
-            sizes="112px"
-            className="object-cover"
-            style={{ objectPosition: `${value.focalPoint.x}% ${value.focalPoint.y}%` }}
-          />
-        </div>
-        <div className="min-w-0 text-sm">
-          <p className="truncate font-medium text-ink">{media?.name ?? "Unknown media"}</p>
-          {media && (
-            <p className="text-xs text-muted tabular-nums">
-              {media.width} × {media.height}
-            </p>
-          )}
-        </div>
-      </div>
-      <TextField
-        label="Alt text"
-        schema={imageUseSchema.shape.alt}
-        required={!value.decorative}
-        disabled={value.decorative}
-        multiline
-        hint={
-          value.decorative
-            ? "Not used: the image is marked decorative."
-            : "What the image shows here, for people who cannot see it."
-        }
-        {...field("alt")}
-      />
-      <Checkbox
-        label="Decorative image"
-        hint="Screen readers skip it, so it needs no alt text."
-        {...field("decorative")}
-      />
-    </FieldGroup>
   );
 }

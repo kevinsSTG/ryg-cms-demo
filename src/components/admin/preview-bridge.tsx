@@ -2,14 +2,30 @@
 
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect, useEffectEvent, useSyncExternalStore } from "react";
-import { DRAFT_CHANNEL, isDraftSavedMessage, savedLater, type PreviewRenderedMessage } from "./preview-messages";
+import {
+  DRAFT_CHANNEL,
+  isDraftSavedMessage,
+  isPreviewDateMessage,
+  previewUrl,
+  sameMoment,
+  savedLater,
+  type PreviewRenderedMessage,
+} from "./preview-messages";
+import { formatAdminTime } from "./time";
 
 // Runs inside the preview page. It keeps the preview in step with the draft
-// without reloading it, so scroll position and the carousel's current slide
-// survive each autosave, and it keeps clicks on the page's links from
-// navigating the preview away.
+// and the preview date without reloading it, so scroll position and the
+// carousel's current slide survive each autosave, and it keeps clicks on the
+// page's links from navigating the preview away.
 
-export function PreviewBridge({ draftSavedAt }: { draftSavedAt: string }) {
+export function PreviewBridge({
+  draftSavedAt,
+  previewDate,
+}: {
+  draftSavedAt: string;
+  /** The preview date this page was rendered for, as ISO 8601, or null for now. */
+  previewDate: string | null;
+}) {
   const router = useRouter();
   const framed = useSyncExternalStore(noSubscription, isFramed, () => true);
 
@@ -26,12 +42,27 @@ export function PreviewBridge({ draftSavedAt }: { draftSavedAt: string }) {
     return () => channel.close();
   }, []);
 
-  // Tell the editor around this iframe which draft is showing.
+  // Move to another preview date when the editor around this iframe says so.
+  // Only the URL's search param changes, so this is a soft navigation that
+  // keeps client state and, with scroll: false, the scroll position.
+  const onPreviewDate = useEffectEvent((at: string | null) => {
+    if (!sameMoment(at, previewDate)) startTransition(() => router.replace(previewUrl(at), { scroll: false }));
+  });
+  useEffect(() => {
+    function onMessage(event: MessageEvent) {
+      if (event.origin !== window.location.origin || event.source !== window.parent) return;
+      if (isPreviewDateMessage(event.data)) onPreviewDate(event.data.at);
+    }
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
+  // Tell the editor around this iframe which draft, at which moment, is showing.
   useEffect(() => {
     if (!isFramed()) return;
-    const message: PreviewRenderedMessage = { type: "preview-rendered", draftSavedAt };
+    const message: PreviewRenderedMessage = { type: "preview-rendered", draftSavedAt, previewDate };
     window.parent.postMessage(message, window.location.origin);
-  }, [draftSavedAt]);
+  }, [draftSavedAt, previewDate]);
 
   // Links open in a new tab, so the preview stays on the draft. Links within
   // the page (#…), and links that already open a new tab, behave as usual.
@@ -54,7 +85,7 @@ export function PreviewBridge({ draftSavedAt }: { draftSavedAt: string }) {
   if (framed) return null;
   return (
     <div className="pointer-events-none fixed bottom-4 left-4 z-[100] rounded-full bg-night/90 px-3.5 py-2 text-xs font-medium text-white shadow-float">
-      Preview of the draft · visitors do not see this page
+      Preview of the draft{previewDate && ` as of ${formatAdminTime(previewDate)}`} · visitors do not see this page
     </div>
   );
 }

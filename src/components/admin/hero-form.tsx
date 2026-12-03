@@ -1,10 +1,14 @@
-import Image from "next/image";
+import { useId, useState } from "react";
 import { heroSchema, type Hero, type HeroBackground, type HeroButton } from "@/content/schema";
-import { mediaUrl } from "@/media/url";
-import { useIssueCount, useMedia } from "./context";
-import { bindFields, expansionKey, removeAt, replaceAt, unusedId, type FieldProps } from "./document-edits";
+import { mediaKind, type MediaKind } from "@/media/limits";
+import type { MediaSummary } from "@/media/summary";
+import { useIssue, useIssueCount, useMedia, useMediaLibrary } from "./context";
+import { bindFields, expansionKey, fieldId, removeAt, replaceAt, unusedId, type FieldProps, type Path } from "./document-edits";
 import { EnabledSwitch, FieldGroup, LinkFields, TextField } from "./fields";
+import { CROP_FRAMES, ImageField } from "./image-field";
 import { DeleteButton, ItemPanel } from "./item-panel";
+import { ChooseMediaButton, describeMedia, MediaThumbnail } from "./media-picker";
+import { errorText, label as labelText } from "./styles";
 import { countLimits } from "./limits";
 import { AddButton, ListHeading, SectionForm, type Expansion } from "./section-form";
 import { SortableList, type DragHandleRef } from "./sortable-list";
@@ -21,9 +25,9 @@ export function HeroForm({ value, onChange, path, expansion }: FieldProps<Hero> 
   }
 
   return (
-    <SectionForm id="hero" title="Hero" description="The full-height opening section with the headline and hero buttons.">
+    <SectionForm id="hero" title="Hero" description="The full-height opening section: its background, the headline and the hero buttons.">
       <TextField label="Headline" schema={heroSchema.shape.headline} {...field("headline")} />
-      <HeroBackgroundSummary background={value.background} />
+      <HeroBackgroundFields {...field("background")} />
       <div className="space-y-3">
         <ListHeading
           title="Hero buttons"
@@ -82,25 +86,125 @@ function HeroButtonItem({
   );
 }
 
-/** The hero background, shown but not yet replaceable from the admin. */
-function HeroBackgroundSummary({ background }: { background: HeroBackground }) {
-  const posterId = background.kind === "video" ? background.posterMediaId : background.image.mediaId;
-  const media = useMedia(background.kind === "video" ? background.mediaId : background.image.mediaId);
+type VideoBackground = Extract<HeroBackground, { kind: "video" }>;
+
+/**
+ * The hero background: a video with its poster image, or one image. Switching
+ * keeps what can be kept: the poster becomes the image, and switching back
+ * restores the video used before.
+ */
+function HeroBackgroundFields({ value, onChange, path }: FieldProps<HeroBackground>) {
+  const library = useMediaLibrary();
+  const [previousVideo, setPreviousVideo] = useState<VideoBackground | null>(null);
+  const name = useId();
+
+  function switchTo(kind: HeroBackground["kind"]) {
+    if (kind === value.kind) return;
+    if (value.kind === "video") {
+      setPreviousVideo(value);
+      // The hero's picture sits behind the headline, like the video, which is decorative.
+      onChange({ kind: "image", image: { mediaId: value.posterMediaId, alt: "", decorative: true, focalPoint: { x: 50, y: 50 } } });
+    } else {
+      const newestVideo = library.items.findLast((m) => mediaKind(m.contentType) === "video");
+      onChange({
+        kind: "video",
+        // With no video in the library at all, the field asks for one.
+        mediaId: previousVideo?.mediaId ?? newestVideo?.id ?? "",
+        posterMediaId: previousVideo?.posterMediaId ?? value.image.mediaId,
+      });
+    }
+  }
+
+  const option =
+    "cursor-pointer rounded px-3 py-1 text-xs font-medium text-slate transition-colors hover:text-ink has-checked:bg-white has-checked:text-ink has-checked:shadow-xs has-focus-visible:outline-2 has-focus-visible:outline-slate";
   return (
-    <FieldGroup legend="Background">
-      <div className="flex items-center gap-4">
-        <div className="relative h-20 w-28 shrink-0 overflow-hidden rounded bg-page">
-          <Image src={mediaUrl(posterId)} alt="" fill sizes="112px" className="object-cover" />
-        </div>
-        <div className="min-w-0 text-sm">
-          <p className="truncate font-medium text-ink">{media?.name ?? "Unknown media"}</p>
-          <p className="text-xs text-muted">
-            {background.kind === "video"
-              ? "Video, played muted and blurred behind the headline."
-              : "Image behind the headline."}
-          </p>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span id={`${name}-label`} className={labelText}>
+          Background
+        </span>
+        <div role="radiogroup" aria-labelledby={`${name}-label`} className="flex rounded-md bg-page p-0.5">
+          {(["video", "image"] as const).map((kind) => (
+            <label key={kind} className={option}>
+              <input
+                type="radio"
+                name={name}
+                className="sr-only"
+                checked={value.kind === kind}
+                onChange={() => switchTo(kind)}
+              />
+              {kind === "video" ? "Video" : "Image"}
+            </label>
+          ))}
         </div>
       </div>
-    </FieldGroup>
+      {value.kind === "video" ? (
+        <FieldGroup legend="Background video">
+          <MediaSlot
+            label="Video"
+            kind="video"
+            mediaId={value.mediaId}
+            hint="Played muted, slowed down and blurred behind the headline. It has no alt text: it is decorative."
+            path={[...path, "mediaId"]}
+            onChoose={(media) => onChange({ ...value, mediaId: media.id })}
+          />
+          <MediaSlot
+            label="Poster image"
+            kind="image"
+            mediaId={value.posterMediaId}
+            hint="Shown while the video loads, and instead of it for visitors who prefer reduced motion."
+            path={[...path, "posterMediaId"]}
+            onChoose={(media) => onChange({ ...value, posterMediaId: media.id })}
+          />
+        </FieldGroup>
+      ) : (
+        <ImageField
+          legend="Background image"
+          frames={CROP_FRAMES.heroImage}
+          value={value.image}
+          onChange={(image) => onChange({ ...value, image })}
+          path={[...path, "image"]}
+        />
+      )}
+    </div>
+  );
+}
+
+/** One media file in a slot that has no alt text or focal point, such as the hero video. */
+function MediaSlot({
+  label,
+  kind,
+  mediaId,
+  hint,
+  path,
+  onChoose,
+}: {
+  label: string;
+  kind: MediaKind;
+  mediaId: string;
+  hint: string;
+  path: Path;
+  onChoose: (media: MediaSummary) => void;
+}) {
+  const media = useMedia(mediaId);
+  const error = useIssue(path);
+  return (
+    <div id={fieldId(path)} tabIndex={-1} className="flex flex-wrap items-start gap-x-4 gap-y-3 outline-none">
+      <div className="relative h-20 w-28 shrink-0 overflow-hidden rounded bg-page">
+        {media && <MediaThumbnail media={media} sizes="112px" />}
+      </div>
+      <div className="min-w-40 flex-1 space-y-1.5 text-sm">
+        <p className="text-xs font-semibold text-slate">{label}</p>
+        <div>
+          <p className="truncate font-medium text-ink">{media?.name ?? `No ${kind} chosen`}</p>
+          {media && <p className="text-xs text-muted tabular-nums">{describeMedia(media)}</p>}
+        </div>
+        <p className="text-xs text-muted">{hint}</p>
+        {error && <p className={errorText}>Choose {kind === "image" ? "an image" : "a video"}.</p>}
+        <ChooseMediaButton kind={kind} currentId={mediaId || null} onChoose={onChoose}>
+          Replace {kind}
+        </ChooseMediaButton>
+      </div>
+    </div>
   );
 }

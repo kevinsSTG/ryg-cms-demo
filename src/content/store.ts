@@ -4,6 +4,7 @@ import Database from "better-sqlite3";
 import { desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { usedMediaIds } from "./media-use";
 import { contentDocumentSchema, parseContentDocument, type ContentDocument } from "./schema";
 import { seedContent, seedMedia } from "./seed";
 import * as tables from "./tables";
@@ -40,6 +41,15 @@ export type Media = {
   createdAt: Date;
 };
 
+/**
+ * Why media could not be deleted: it does not exist, it is part of the seed
+ * content (a demo reset needs it), or the draft or the newest published
+ * version uses it.
+ */
+export type MediaDeletion =
+  | { ok: true; media: Media }
+  | { ok: false; reason: "notFound" | "seed" | "inDraft" | "published" };
+
 export type ContentStore = {
   /** The single working copy. Visitors never see it. */
   getDraft(): Promise<Draft>;
@@ -54,6 +64,14 @@ export type ContentStore = {
   /** Returns the draft and the published page to the seed content, as a new published version. */
   demoReset(by: Actor): Promise<PublishedVersion>;
   listMedia(): Promise<Media[]>;
+  getMedia(id: string): Promise<Media | null>;
+  /** Records a media file already written to media storage. */
+  addMedia(media: Omit<Media, "createdAt">): Promise<Media>;
+  /**
+   * Forgets a media file, unless it is seed media or in use by the draft or
+   * the newest published version. The caller removes the file itself.
+   */
+  deleteMedia(id: string): Promise<MediaDeletion>;
   close(): void;
 };
 
@@ -176,13 +194,48 @@ function createContentStore(sqlite: Database.Database, options: StoreOptions): C
         .from(tables.media)
         .orderBy(tables.media.createdAt, tables.media.name)
         .all()
-        .map((row) => ({ ...row, createdAt: new Date(row.createdAt) }));
+        .map(toMedia);
+    },
+
+    async getMedia(id) {
+      const row = db.select().from(tables.media).where(eq(tables.media.id, id)).get();
+      return row ? toMedia(row) : null;
+    },
+
+    async addMedia(media) {
+      const row = db
+        .insert(tables.media)
+        .values({ ...media, createdAt: now().toISOString() })
+        .returning()
+        .get();
+      return toMedia(row);
+    },
+
+    async deleteMedia(id) {
+      return db.transaction((tx): MediaDeletion => {
+        const row = tx.select().from(tables.media).where(eq(tables.media.id, id)).get();
+        if (!row) return { ok: false, reason: "notFound" };
+        if (SEED_MEDIA_IDS.has(id)) return { ok: false, reason: "seed" };
+        if (usedMediaIds(readDraft(tx).document).has(id)) return { ok: false, reason: "inDraft" };
+        if (usedMediaIds(readPublished(tx).document).has(id)) return { ok: false, reason: "published" };
+        tx.delete(tables.media).where(eq(tables.media.id, id)).run();
+        return { ok: true, media: toMedia(row) };
+      });
     },
 
     close() {
       sqlite.close();
     },
   };
+}
+
+const SEED_MEDIA_IDS = new Set(seedMedia.map((m) => m.id));
+
+/** Whether `id` names one of the seed media files, which are never deleted. */
+export const isSeedMedia = (id: string) => SEED_MEDIA_IDS.has(id);
+
+function toMedia(row: typeof tables.media.$inferSelect): Media {
+  return { ...row, createdAt: new Date(row.createdAt) };
 }
 
 function toPublishedVersion(row: typeof tables.publishedVersions.$inferSelect): PublishedVersion {

@@ -10,6 +10,7 @@ export function ItemPanel({
   handleRef,
   name,
   badge,
+  state,
   enabled,
   enabledSwitch,
   expanded,
@@ -23,6 +24,8 @@ export function ItemPanel({
   name: string;
   /** The kind of item, where a list mixes kinds: "Sale slide". */
   badge?: string;
+  /** Whether a scheduled item is visible at the preview date. */
+  state?: ReactNode;
   enabled: boolean;
   enabledSwitch: ReactNode;
   expanded: boolean;
@@ -33,8 +36,9 @@ export function ItemPanel({
 }) {
   const bodyId = useId();
   return (
+    // A size container: a narrow row hides the word "Enabled" beside its switch (see EnabledSwitch).
     <div
-      className={`rounded-md border bg-white transition-colors ${issueCount > 0 ? "border-red-300" : "border-line-soft"}`}
+      className={`@container rounded-md border bg-white transition-colors ${issueCount > 0 ? "border-red-300" : "border-line-soft"}`}
     >
       {/* On narrow screens the switch and actions wrap under the name. */}
       <div className="flex flex-wrap items-center gap-1 py-1.5 pr-2 pl-1">
@@ -57,18 +61,26 @@ export function ItemPanel({
           <span className="shrink-0 text-muted">
             <ChevronIcon open={expanded} />
           </span>
-          <span className={`truncate text-sm font-semibold ${enabled ? "text-ink" : "text-muted"}`}>{name}</span>
-          {badge && (
-            <span className="hidden shrink-0 rounded-full bg-page px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-slate sm:inline-block">
-              {badge}
-            </span>
-          )}
-          {issueCount > 0 && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-red-700">
-              <AlertIcon />
-              {issueCount} to fix
-            </span>
-          )}
+          {/* The name gets the whole first line; what is known about the item goes under it. */}
+          <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
+            <span className={`max-w-full truncate text-sm font-semibold ${enabled ? "text-ink" : "text-muted"}`}>{name}</span>
+            {(badge || state || issueCount > 0) && (
+              <span className="flex flex-wrap items-center gap-1.5">
+                {badge && (
+                  <span className="shrink-0 rounded-full bg-page px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-slate">
+                    {badge}
+                  </span>
+                )}
+                {state}
+                {issueCount > 0 && (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-red-700">
+                    <AlertIcon />
+                    {issueCount} to fix
+                  </span>
+                )}
+              </span>
+            )}
+          </span>
         </button>
         <div className="ml-auto flex items-center gap-0.5 pl-1">
           {enabledSwitch}

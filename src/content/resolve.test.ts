@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isVisible, resolveContent } from "./resolve";
+import { isVisible, itemState, resolveContent } from "./resolve";
 import { seedContent } from "./seed";
 import type { ContentDocument, PromoSlide, Schedule } from "./schema";
 
@@ -35,6 +35,31 @@ describe("isVisible", () => {
     expect(isVisible(item(true, schedule), new Date("2026-11-20T00:00:00Z"))).toBe(false);
     expect(isVisible(item(true, schedule), NOW)).toBe(true);
     expect(isVisible(item(true, schedule), new Date("2026-12-26T00:00:00Z"))).toBe(false);
+  });
+});
+
+describe("itemState", () => {
+  const schedule = { startsAt: "2026-12-01T08:00:00Z", endsAt: "2026-12-25T08:00:00Z" };
+
+  it("is off when switched off, whatever the schedule says", () => {
+    expect(itemState(item(false, schedule), NOW)).toBe("off");
+    expect(itemState(item(false, schedule), new Date("2027-01-01T00:00:00Z"))).toBe("off");
+  });
+
+  it("starts later before the start, is visible inside the schedule and ended from the end", () => {
+    expect(itemState(item(true, schedule), new Date("2026-11-30T12:00:00Z"))).toBe("startsLater");
+    expect(itemState(item(true, schedule), new Date(schedule.startsAt))).toBe("visible");
+    expect(itemState(item(true, schedule), new Date("2026-12-25T07:59:59.999Z"))).toBe("visible");
+    expect(itemState(item(true, schedule), new Date(schedule.endsAt))).toBe("ended");
+  });
+
+  it("agrees with isVisible", () => {
+    const moments = ["2026-11-01T00:00:00Z", "2026-12-10T00:00:00Z", "2026-12-26T00:00:00Z"].map((t) => new Date(t));
+    for (const enabled of [true, false]) {
+      for (const now of moments) {
+        expect(isVisible(item(enabled, schedule), now)).toBe(itemState(item(enabled, schedule), now) === "visible");
+      }
+    }
   });
 });
 

@@ -25,10 +25,12 @@ import {
   type FieldProps,
   type Path,
 } from "./document-edits";
-import { Checkbox, EnabledSwitch, FieldGroup, ImageField, LinkFields, StringListField, TextField } from "./fields";
+import { Checkbox, EnabledSwitch, FieldGroup, LinkFields, StringListField, TextField } from "./fields";
 import { CloseIcon } from "./icons";
+import { CROP_FRAMES, ImageField } from "./image-field";
 import { DeleteButton, DuplicateButton, ItemPanel } from "./item-panel";
 import { countLimits } from "./limits";
+import { ItemStateBadge, ScheduleFields } from "./schedule-fields";
 import { AddButton, ListHeading, SectionForm, type Expansion } from "./section-form";
 import { SortableList, type DragHandleRef } from "./sortable-list";
 import { iconButton } from "./styles";
@@ -107,6 +109,7 @@ function SlideItem({
       handleRef={handleRef}
       name={name}
       badge={SLIDE_LAYOUT_NAMES[value.type]}
+      state={<ItemStateBadge item={value} />}
       enabled={value.enabled}
       enabledSwitch={
         <EnabledSwitch
@@ -126,6 +129,11 @@ function SlideItem({
         </>
       }
     >
+      <ScheduleFields
+        value={value.schedule}
+        onChange={(schedule) => onChange({ ...value, schedule })}
+        path={[...path, "schedule"]}
+      />
       {value.type === "standard" && <StandardSlideFields value={value} onChange={onChange} path={path} />}
       {value.type === "giftCard" && <GiftCardSlideFields value={value} onChange={onChange} path={path} />}
       {value.type === "sale" && <SaleSlideFields value={value} onChange={onChange} path={path} />}
@@ -141,7 +149,7 @@ function StandardSlideFields({ value, onChange, path }: FieldProps<StandardSlide
   const S = standardSlideSchema.shape;
   return (
     <>
-      <ImageField legend="Photo" {...field("image")} />
+      <ImageField legend="Photo" frames={CROP_FRAMES.standardSlide} {...field("image")} />
       <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
         <TextField label="Tag" schema={S.tag} {...field("tag")} />
         <TextField label="Title" schema={S.title} {...field("title")} />
@@ -183,7 +191,7 @@ function SaleSlideFields({ value, onChange, path }: FieldProps<SaleSlide>) {
   const S = saleSlideSchema.shape;
   return (
     <>
-      <ImageField legend="Photo" {...field("image")} />
+      <ImageField legend="Photo" frames={CROP_FRAMES.saleSlide} {...field("image")} />
       <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
         <TextField label="Date badge" schema={S.badge} hint="For example THROUGH DEC. 24" {...field("badge")} />
         <TextField label="Tag" schema={S.tag} {...field("tag")} />

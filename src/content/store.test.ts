@@ -136,6 +136,54 @@ describe("demo reset", () => {
   });
 });
 
+describe("media", () => {
+  const upload = { id: "a1b2c3", name: "New photo", contentType: "image/webp", width: 2400, height: 1600, byteSize: 1234 };
+
+  /** The seed with the first tile showing `mediaId`. */
+  function withTileImage(mediaId: string): ContentDocument {
+    const doc = structuredClone(seedContent);
+    doc.tileRow.tiles[0].image.mediaId = mediaId;
+    return doc;
+  }
+
+  it("records an upload and finds it again", async () => {
+    const added = await store.addMedia(upload);
+    expect(added).toEqual({ ...upload, createdAt: clock });
+    expect(await store.getMedia(upload.id)).toEqual(added);
+    expect((await store.listMedia()).map((m) => m.id)).toContain(upload.id);
+    expect(await store.getMedia("missing")).toBeNull();
+  });
+
+  it("deletes media nothing uses", async () => {
+    await store.addMedia(upload);
+    expect(await store.deleteMedia(upload.id)).toMatchObject({ ok: true, media: { id: upload.id } });
+    expect(await store.getMedia(upload.id)).toBeNull();
+    expect(await store.deleteMedia(upload.id)).toEqual({ ok: false, reason: "notFound" });
+  });
+
+  it("keeps media the draft uses, even on an item that is switched off", async () => {
+    await store.addMedia(upload);
+    const doc = withTileImage(upload.id);
+    doc.tileRow.tiles[0].enabled = false;
+    await store.saveDraft(doc);
+    expect(await store.deleteMedia(upload.id)).toEqual({ ok: false, reason: "inDraft" });
+  });
+
+  it("keeps media visitors still see after the draft stopped using it", async () => {
+    await store.addMedia(upload);
+    await store.saveDraft(withTileImage(upload.id));
+    await store.publish(KEVIN);
+    await store.saveDraft(seedContent);
+    expect(await store.deleteMedia(upload.id)).toEqual({ ok: false, reason: "published" });
+  });
+
+  it("never deletes seed media, which a demo reset needs", async () => {
+    for (const { id } of seedMedia) {
+      expect(await store.deleteMedia(id)).toEqual({ ok: false, reason: "seed" });
+    }
+  });
+});
+
 // The build-step-2 acceptance check: the design's three content states come
 // from stored data alone, with no code change.
 describe("the design's content states", () => {

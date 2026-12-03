@@ -5,8 +5,9 @@ import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { publishDraft, revertDraft, saveDraft, type PublishedSummary } from "@/app/admin/actions";
 import logoMark from "@/components/site/brand/logo-mark.png";
+import { usedMediaIds } from "@/content/media-use";
 import { contentDocumentSchema, type ContentDocument } from "@/content/schema";
-import { IssuesContext, MediaContext, type MediaSummary } from "./context";
+import { IssuesContext, MediaContext, PreviewMomentContext, type MediaLibrary, type MediaSummary } from "./context";
 import { expansionKeyForPath, fieldId, groupIssues, type Path } from "./document-edits";
 import { HeroForm } from "./hero-form";
 import { ExternalIcon } from "./icons";
@@ -17,13 +18,14 @@ import { SaveStatusIndicator } from "./save-status";
 import { SeasonalStripForm } from "./seasonal-strip-form";
 import type { Expansion } from "./section-form";
 import { TileRowForm } from "./tile-row-form";
+import { formatFullAdminTime } from "./time";
 import { useAutosave } from "./use-autosave";
 
 // The admin's editor for the draft. It holds the whole content document,
 // validates it with the content schema on every change, and autosaves it to
 // the draft whenever it is valid (see use-autosave.ts). Beside it, the
-// preview shows the stored draft and follows each save. Publish and Revert
-// sit in the header.
+// preview shows the stored draft at the preview date and follows each save.
+// Publish and Revert sit in the header.
 
 const SECTIONS = [
   { id: "seasonal-strip", title: "Seasonal strip" },
@@ -35,12 +37,16 @@ const SECTIONS = [
 /** How long a confirmation such as "Published as version 6" stays in the header. */
 const NOTICE_MS = 6000;
 
+/** How often item states shown for "now" are brought up to date. */
+const CLOCK_TICK_MS = 30_000;
+
 export function DraftEditor({
   initialDocument,
   savedAt,
   published: initialPublished,
   unpublishedChanges: initialUnpublishedChanges,
-  media,
+  media: initialMedia,
+  renderedAt,
 }: {
   initialDocument: ContentDocument;
   /** When the draft was last saved, as ISO 8601. */
@@ -50,13 +56,40 @@ export function DraftEditor({
   /** Whether the stored draft differs from the newest published version. */
   unpublishedChanges: boolean;
   media: MediaSummary[];
+  /** When the server rendered the page, as ISO 8601: "now" until the clock first ticks. */
+  renderedAt: string;
 }) {
   const [doc, setDoc] = useState(initialDocument);
   const validation = useMemo(() => contentDocumentSchema.safeParse(doc), [doc]);
   const issues = useMemo(() => groupIssues(validation.error?.issues ?? []), [validation]);
   /** Fields to fix, not messages: one field can break two rules. */
   const issueCount = issues.size;
-  const mediaById = useMemo(() => new Map(media.map((m) => [m.id, m])), [media]);
+
+  const [mediaItems, setMediaItems] = useState(initialMedia);
+  const inUse = useMemo(() => usedMediaIds(doc), [doc]);
+  const mediaLibrary = useMemo<MediaLibrary>(
+    () => ({
+      byId: new Map(mediaItems.map((m) => [m.id, m])),
+      items: mediaItems,
+      inUse,
+      add: (media) => setMediaItems((items) => [...items.filter((m) => m.id !== media.id), media]),
+      remove: (id) => setMediaItems((items) => items.filter((m) => m.id !== id)),
+    }),
+    [mediaItems, inUse],
+  );
+
+  // The preview date: null shows the page as it is now. Item states in the
+  // editor follow it; for now, they follow a clock that ticks.
+  const [previewDate, setPreviewDate] = useState<string | null>(null);
+  const [now, setNow] = useState(() => new Date(renderedAt));
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), CLOCK_TICK_MS);
+    return () => clearInterval(timer);
+  }, []);
+  const moment = useMemo(
+    () => (previewDate === null ? { at: now, chosen: false } : { at: new Date(previewDate), chosen: true }),
+    [previewDate, now],
+  );
 
   const [published, setPublished] = useState(initialPublished);
   /** Whether the stored draft differs from the newest published version, as of the last answer from the server. */
@@ -166,109 +199,127 @@ export function DraftEditor({
 
   return (
     <IssuesContext value={issues}>
-      <MediaContext value={mediaById}>
-        {/* The header is one 56px row from 1024px; below that, a second 48px row, after a 1px rule, holds the view switch and Publish. */}
-        <div className="[--admin-header:105px] lg:[--admin-header:56px]">
-          <header className="sticky top-0 z-30 bg-night text-white">
-            <div className="flex flex-wrap items-center gap-x-4 px-4 sm:px-6">
-              <div className="order-1 flex h-14 shrink-0 items-center gap-2.5">
-                <Image src={logoMark} alt="" width={26} height={26} />
-                <span className="font-display text-[22px] leading-none tracking-[0.04em]">Redtail</span>
-                <span className="hidden rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-white/70 uppercase sm:inline-block">
-                  Admin
-                </span>
-              </div>
-              <div className="order-2 flex min-w-0 flex-1 justify-end sm:justify-center">
-                <SaveStatusIndicator
-                  status={autosave.status}
-                  issueCount={issueCount}
-                  onShowIssue={() => {
-                    // The field must be on screen before it can be focused.
-                    flushSync(() => setView("edit"));
-                    showFirstIssue();
-                  }}
-                  onRetry={autosave.retry}
+      <MediaContext value={mediaLibrary}>
+        <PreviewMomentContext value={moment}>
+          {/* The header is one 56px row from 1024px; below that, a second 48px row, after a 1px rule, holds the view switch and Publish. */}
+          <div className="[--admin-header:105px] lg:[--admin-header:56px]">
+            <header className="sticky top-0 z-30 bg-night text-white">
+              <div className="flex flex-wrap items-center gap-x-4 px-4 sm:px-6">
+                <div className="order-1 flex h-14 shrink-0 items-center gap-2.5">
+                  <Image src={logoMark} alt="" width={26} height={26} />
+                  <span className="font-display text-[22px] leading-none tracking-[0.04em]">Redtail</span>
+                  <span className="hidden rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-white/70 uppercase sm:inline-block">
+                    Admin
+                  </span>
+                </div>
+                <div className="order-2 flex min-w-0 flex-1 justify-end sm:justify-center">
+                  <SaveStatusIndicator
+                    status={autosave.status}
+                    issueCount={issueCount}
+                    onShowIssue={() => {
+                      // The field must be on screen before it can be focused.
+                      flushSync(() => setView("edit"));
+                      showFirstIssue();
+                    }}
+                    onRetry={autosave.retry}
+                  />
+                </div>
+                <a
+                  href="/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="order-3 hidden shrink-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:inline-flex lg:order-5"
+                >
+                  Published page
+                  <ExternalIcon />
+                </a>
+                <div aria-hidden="true" className="order-4 h-px basis-full bg-white/10 lg:hidden" />
+                <div role="group" aria-label="Show" className="order-5 my-2 flex shrink-0 rounded-md bg-white/5 p-0.5 lg:hidden">
+                  <button type="button" className={tab} aria-pressed={view === "edit"} onClick={() => setView("edit")}>
+                    Edit
+                  </button>
+                  <button type="button" className={tab} aria-pressed={view === "preview"} onClick={() => setView("preview")}>
+                    Preview
+                  </button>
+                </div>
+                <PublishControls
+                  className="order-6 my-2 ml-auto lg:order-4 lg:my-0 lg:ml-0"
+                  published={published}
+                  pendingChanges={unpublishedChanges || autosave.unsaved}
+                  publishBlockedBy={publishBlockedBy}
+                  busy={busy}
+                  notice={notice}
+                  onPublish={publish}
+                  onRevert={revert}
                 />
               </div>
-              <a
-                href="/"
-                target="_blank"
-                rel="noreferrer"
-                className="order-3 hidden shrink-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white sm:inline-flex lg:order-5"
+            </header>
+
+            <div className="lg:flex lg:items-start">
+              <main
+                inert={busy === "reverting"}
+                className={`${view === "edit" ? "block" : "hidden"} lg:block lg:w-[clamp(440px,40vw,640px)] lg:shrink-0 lg:border-r lg:border-line-soft`}
               >
-                Published page
-                <ExternalIcon />
-              </a>
-              <div aria-hidden="true" className="order-4 h-px basis-full bg-white/10 lg:hidden" />
-              <div role="group" aria-label="Show" className="order-5 my-2 flex shrink-0 rounded-md bg-white/5 p-0.5 lg:hidden">
-                <button type="button" className={tab} aria-pressed={view === "edit"} onClick={() => setView("edit")}>
-                  Edit
-                </button>
-                <button type="button" className={tab} aria-pressed={view === "preview"} onClick={() => setView("preview")}>
-                  Preview
-                </button>
-              </div>
-              <PublishControls
-                className="order-6 my-2 ml-auto lg:order-4 lg:my-0 lg:ml-0"
-                published={published}
-                pendingChanges={unpublishedChanges || autosave.unsaved}
-                publishBlockedBy={publishBlockedBy}
-                busy={busy}
-                notice={notice}
-                onPublish={publish}
-                onRevert={revert}
+                <div className="mx-auto max-w-3xl space-y-6 px-4 pt-8 pb-24 sm:px-6">
+                  <div className="space-y-3">
+                    <h1 className="text-2xl font-semibold tracking-tight text-ink">Landing page</h1>
+                    <p className="max-w-prose text-sm text-muted">
+                      You are editing the draft. Changes are saved as you type and shown in the preview; visitors keep
+                      seeing the published page until the draft is published. Visitors see {describePublished(published)}.
+                    </p>
+                    {previewDate !== null && (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-600/20 ring-inset">
+                        <p className="min-w-0 flex-1">
+                          Item states are shown for the preview date, {formatFullAdminTime(previewDate)}.
+                        </p>
+                        <button
+                          type="button"
+                          className="rounded px-1.5 py-0.5 text-sm font-semibold underline underline-offset-2 hover:bg-amber-100"
+                          onClick={() => setPreviewDate(null)}
+                        >
+                          Back to now
+                        </button>
+                      </div>
+                    )}
+                    <nav aria-label="Page sections">
+                      <ul className="flex flex-wrap gap-2">
+                        {SECTIONS.map((s) => (
+                          <li key={s.id}>
+                            <a
+                              href={`#${s.id}`}
+                              className="inline-block rounded-full border border-line bg-white px-3 py-1 text-xs font-medium text-slate transition-colors hover:border-slate hover:text-ink"
+                            >
+                              {s.title}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </nav>
+                  </div>
+
+                  <SeasonalStripForm value={doc.seasonalStrip} onChange={section("seasonalStrip")} path={["seasonalStrip"]} />
+                  <HeroForm value={doc.hero} onChange={section("hero")} path={["hero"]} expansion={expansion} />
+                  <PromoCarouselForm
+                    value={doc.promoCarousel.slides}
+                    onChange={(slides) =>
+                      setDoc((current) => ({ ...current, promoCarousel: { ...current.promoCarousel, slides } }))
+                    }
+                    path={["promoCarousel", "slides"]}
+                    expansion={expansion}
+                  />
+                  <TileRowForm value={doc.tileRow} onChange={section("tileRow")} path={["tileRow"]} expansion={expansion} />
+                </div>
+              </main>
+
+              <PreviewPane
+                draftSavedAt={autosave.savedAt.toISOString()}
+                previewDate={previewDate}
+                onPreviewDateChange={setPreviewDate}
+                className={`${view === "preview" ? "flex" : "hidden"} sticky top-(--admin-header) h-[calc(100dvh-var(--admin-header))] lg:flex lg:min-w-0 lg:flex-1`}
               />
             </div>
-          </header>
-
-          <div className="lg:flex lg:items-start">
-            <main
-              inert={busy === "reverting"}
-              className={`${view === "edit" ? "block" : "hidden"} lg:block lg:w-[clamp(440px,40vw,640px)] lg:shrink-0 lg:border-r lg:border-line-soft`}
-            >
-              <div className="mx-auto max-w-3xl space-y-6 px-4 pt-8 pb-24 sm:px-6">
-                <div className="space-y-3">
-                  <h1 className="text-2xl font-semibold tracking-tight text-ink">Landing page</h1>
-                  <p className="max-w-prose text-sm text-muted">
-                    You are editing the draft. Changes are saved as you type and shown in the preview; visitors keep
-                    seeing the published page until the draft is published. Visitors see {describePublished(published)}.
-                  </p>
-                  <nav aria-label="Page sections">
-                    <ul className="flex flex-wrap gap-2">
-                      {SECTIONS.map((s) => (
-                        <li key={s.id}>
-                          <a
-                            href={`#${s.id}`}
-                            className="inline-block rounded-full border border-line bg-white px-3 py-1 text-xs font-medium text-slate transition-colors hover:border-slate hover:text-ink"
-                          >
-                            {s.title}
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  </nav>
-                </div>
-
-                <SeasonalStripForm value={doc.seasonalStrip} onChange={section("seasonalStrip")} path={["seasonalStrip"]} />
-                <HeroForm value={doc.hero} onChange={section("hero")} path={["hero"]} expansion={expansion} />
-                <PromoCarouselForm
-                  value={doc.promoCarousel.slides}
-                  onChange={(slides) =>
-                    setDoc((current) => ({ ...current, promoCarousel: { ...current.promoCarousel, slides } }))
-                  }
-                  path={["promoCarousel", "slides"]}
-                  expansion={expansion}
-                />
-                <TileRowForm value={doc.tileRow} onChange={section("tileRow")} path={["tileRow"]} expansion={expansion} />
-              </div>
-            </main>
-
-            <PreviewPane
-              draftSavedAt={autosave.savedAt.toISOString()}
-              className={`${view === "preview" ? "flex" : "hidden"} sticky top-(--admin-header) h-[calc(100dvh-var(--admin-header))] lg:flex lg:min-w-0 lg:flex-1`}
-            />
           </div>
-        </div>
+        </PreviewMomentContext>
       </MediaContext>
     </IssuesContext>
   );

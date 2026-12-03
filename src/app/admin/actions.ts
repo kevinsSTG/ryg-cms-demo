@@ -3,11 +3,14 @@
 import { requireEditor, requirePublisher } from "@/auth/require-editor";
 import { sameContent } from "@/content/same-content";
 import { contentDocumentSchema, type ContentDocument } from "@/content/schema";
-import { contentStore, type PublishedVersion } from "@/content/store";
+import { contentStore, type MediaDeletion, type PublishedVersion } from "@/content/store";
+import { removeMediaFile } from "@/media/storage";
 
 // Server functions for the admin. Each one is reachable by a direct POST, so
 // each passes the authorization seam itself before touching the store
-// (ADR-0005): requireEditor() for the draft, requirePublisher() for publishing.
+// (ADR-0005): requireEditor() for the draft and media, requirePublisher() for
+// publishing. Uploads are not here but in the route handler media/route.ts,
+// because server functions accept at most 1 MB per request.
 //
 // None of them asks Next.js to re-render the admin page: the editor keeps the
 // draft in client state and updates it from what these return.
@@ -79,6 +82,28 @@ export async function revertDraft(): Promise<RevertDraftResult> {
     savedAt: draft.updatedAt.toISOString(),
     published: summarize(published),
   };
+}
+
+export type DeleteMediaResponse = { ok: true } | { ok: false; error: string };
+
+const CANNOT_DELETE: Record<Extract<MediaDeletion, { ok: false }>["reason"], string> = {
+  notFound: "It was already deleted.",
+  seed: "It is part of the seed content, which a demo reset needs.",
+  inDraft: "The draft uses it.",
+  published: "The published page uses it: visitors still see it.",
+};
+
+/**
+ * Deletes uploaded media that nothing uses: not the draft, not the newest
+ * published version. Seed media is never deleted.
+ */
+export async function deleteMedia(id: unknown): Promise<DeleteMediaResponse> {
+  await requireEditor();
+  if (typeof id !== "string") return { ok: false, error: "Not a media id." };
+  const result = await contentStore().deleteMedia(id);
+  if (!result.ok) return { ok: false, error: CANNOT_DELETE[result.reason] };
+  await removeMediaFile(result.media.id, result.media.contentType);
+  return { ok: true };
 }
 
 function summarize(version: PublishedVersion): PublishedSummary {
