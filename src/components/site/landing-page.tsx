@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { ResolvedContent } from "@/content/types";
+import type { ResolvedContent } from "@/content/resolve";
 import { Hero } from "./hero";
 import { PromoCarousel } from "./promo-carousel";
 import { SeasonalStrip } from "./seasonal-strip";

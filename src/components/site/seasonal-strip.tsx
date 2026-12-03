@@ -1,4 +1,4 @@
-import type { SeasonalStrip as SeasonalStripContent } from "@/content/types";
+import type { SeasonalStrip as SeasonalStripContent } from "@/content/schema";
 import { ContentLink } from "./content-link";
 import { ArrowRightIcon } from "./icons";
 

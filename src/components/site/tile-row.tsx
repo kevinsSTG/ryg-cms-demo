@@ -1,4 +1,4 @@
-import type { TileRow as TileRowContent } from "@/content/types";
+import type { TileRow as TileRowContent } from "@/content/schema";
 import { ScrollRow } from "./scroll-row";
 import { SiteImage } from "./site-image";
 

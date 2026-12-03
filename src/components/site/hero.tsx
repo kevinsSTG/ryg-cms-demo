@@ -1,5 +1,5 @@
 import { preload } from "react-dom";
-import type { Hero as HeroContent } from "@/content/types";
+import type { Hero as HeroContent } from "@/content/schema";
 import { mediaUrl } from "@/media/url";
 import { ContentLink } from "./content-link";
 import { HeroVideo } from "./hero-video";

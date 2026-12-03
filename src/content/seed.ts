@@ -1,4 +1,5 @@
-import type { ContentDocument, ImageUse, Link } from "./types";
+import type { ContentDocument, ImageUse, Link } from "./schema";
+import type { Media } from "./store";
 
 // Seed content: reproduces the "Option 1" artboard of the design. Copy is the
 // desktop artboard's where desktop and mobile differ. Media ids are the
@@ -28,6 +29,19 @@ const MEDIA = {
   lessons: "3524381fec9586f000f1b8801a5d7707",
   teeTimes: "338efdcccdbd8eb450bb11d2e37dc827",
 } as const;
+
+/** The media table's rows for the files in seed/media/. */
+export const seedMedia: Array<Omit<Media, "createdAt">> = [
+  { id: MEDIA.heroVideo, name: "Hero video", contentType: "video/mp4", width: 1280, height: 720, byteSize: 10630383 },
+  { id: MEDIA.heroPoster, name: "Hero video poster", contentType: "image/jpeg", width: 1280, height: 720, byteSize: 142203 },
+  { id: MEDIA.clinics, name: "Intro to golf clinics", contentType: "image/jpeg", width: 1400, height: 990, byteSize: 37535 },
+  { id: MEDIA.juniors, name: "Junior golfers", contentType: "image/jpeg", width: 1200, height: 800, byteSize: 1162394 },
+  { id: MEDIA.proShop, name: "Pro shop", contentType: "image/jpeg", width: 1600, height: 1043, byteSize: 340873 },
+  { id: MEDIA.instructors, name: "Our instructors", contentType: "image/jpeg", width: 1600, height: 1066, byteSize: 255972 },
+  { id: MEDIA.fitting, name: "Custom fitting", contentType: "image/jpeg", width: 900, height: 1350, byteSize: 85349 },
+  { id: MEDIA.lessons, name: "Lessons", contentType: "image/jpeg", width: 1000, height: 750, byteSize: 274550 },
+  { id: MEDIA.teeTimes, name: "Tee times", contentType: "image/jpeg", width: 2576, height: 1717, byteSize: 884379 },
+];
 
 // The design crops standard-slide photos by hand to roughly this position.
 const SLIDE_FOCAL_POINT = { x: 58, y: 0 };

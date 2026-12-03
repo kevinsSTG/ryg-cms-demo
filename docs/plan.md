@@ -37,9 +37,9 @@ Versions are the latest published on 2026-12-02; the machine has Node 22.19.0 an
 | Reordering | dnd-kit | @dnd-kit/core 6.3.1 |
 | Image resizing | sharp | sharp 0.35.6 |
 
-The SQLite driver and the dnd-kit package flavour are not decided; pick at scaffold time.
+The SQLite driver is `better-sqlite3` (chosen in step 2; pnpm 10 needs it listed under `onlyBuiltDependencies` in `pnpm-workspace.yaml`). The dnd-kit package flavour is not decided; pick it in step 3.
 
-Installed at scaffold (2026-12-02): next 16.5.0, react 19.3.1, tailwindcss 4.3.3 through `@tailwindcss/turbopack`, TypeScript 5.9.3 (chosen by `create-next-app`), and Vitest 5.1.2 for unit tests. `create-next-app` turned on Cache Components and Partial Prefetching; see ADR-0004 for what that means for the landing page.
+Installed at scaffold (2026-12-02): next 16.5.0, react 19.3.1, tailwindcss 4.3.3 through `@tailwindcss/turbopack`, TypeScript 5.9.3 (chosen by `create-next-app`), and Vitest 5.1.2 for unit tests. Added in step 2: zod 4.6.7, drizzle-orm 0.45.4, better-sqlite3 13.2.0, and drizzle-kit 0.31.11 for generating migrations. `create-next-app` turned on Cache Components and Partial Prefetching; see ADR-0004 for what that means for the landing page.
 
 ## Design source
 
@@ -253,10 +253,25 @@ Made by Claude during the port on 2026-12-02; none was discussed with Kevin.
 - **Hero video** starts from script, not the `autoplay` attribute, because React does not server-render `muted` and browsers block unmuted autoplay. It stays on its poster when the visitor prefers reduced motion.
 - **`resolveContent` was pulled forward** from step 2 with its tests, because the seed contains a disabled sale slide that the page must hide.
 
+## Decisions made while building the content store (build step 2)
+
+Made by Claude on 2026-12-02; none was discussed with Kevin.
+
+- **Where things live.** `src/content/schema.ts` is the Zod schema and the source of every content type (`types.ts` is gone; `ResolvedContent` moved to `resolve.ts`). `src/content/tables.ts` holds the Drizzle tables; `src/content/store.ts` is the only code that imports it. The database is `data/redtail.db` (git-ignored), or the file named by `CONTENT_DATABASE_PATH`. Migrations are generated into `drizzle/` with `pnpm db:generate` after changing `tables.ts`, committed, and applied whenever the store opens.
+- **Tables.** `draft` (always one row), `published_versions` (append-only; the highest id is the newest; records the publisher's id and name and the time) and `media` (id, name, content type, width, height, byte size). Documents are stored as JSON text and validated on the way in and out.
+- **The store's interface is async** although better-sqlite3 is synchronous, so the Postgres or Azure SQL swap (ADR-0006) does not change callers. `openContentStore(":memory:")` gives tests a throwaway store; `contentStore()` is the app's shared one.
+- **An empty database seeds itself** on first open: the seed becomes the draft and the first published version (published by "Seed content"), and the seed media rows are inserted. A fresh checkout therefore needs no setup step.
+- **The stored draft is always valid.** `saveDraft` rejects a document the schema refuses and keeps the previous draft, so the preview can always render it and Publish never meets an invalid draft. Step 3's autosave must therefore validate on the client and save only valid documents, showing errors for the rest.
+- **The store does not authorise.** Server functions call `requireEditor()` before calling the store (ADR-0005); `publish` and `demoReset` take the acting editor and record it.
+- **Demo reset** replaces the draft with the seed and publishes the seed as a new version, so history is kept. It re-adds missing seed media rows but leaves uploaded media alone; step 6 decides whether it should remove uploads.
+- **Older documents stay readable.** Stored documents are read through `parseContentDocument`, which migrates by `schemaVersion` and then validates (ADR-0002). There is one version so far, so the migration table is empty.
+- **Guardrails, estimated from the ported layout**, are in `schema.ts`: for example a standard slide's title is at most 32 characters (one line that truncates), bullets at most four of 36 characters, alt text at most 150 and required unless decorative, a sale slide has exactly three offers, at most eight slides and eight tiles, item ids unique within each list, schedules end after they start and are UTC ISO 8601 with a `Z`. Link targets must be `#…`, a path starting with `/`, or an http(s), mailto or tel URL; anything else, notably `javascript:`, is refused. Text is trimmed. Adjust the limits if real content needs more room.
+- **The media table is not yet used by the media route.** `/media/<id>` still finds files by id in `seed/media/`. Step 5 connects uploads, the table and storage.
+
 ## Build order
 
 1. **Scaffold and static port.** Create the app. Download the design's media. Port Option 1 to section components with hard-coded seed content, using the Mobile artboard for small screens. Done when the page matches Option 1 at 1440px and the Mobile artboard at 390px. **Done 2026-12-02**, checked in a browser at 1440px and 390px. The Holiday sale state and sale details were also checked by editing the seed by hand.
-2. **Schema, store and resolve.** Write the schema, the tables (draft, published versions, media), the seed, and `resolveContent` with tests. The landing page renders the published version on every request. Done when the three artboard states can be reproduced by changing stored data alone.
+2. **Schema, store and resolve.** Write the schema, the tables (draft, published versions, media), the seed, and `resolveContent` with tests. The landing page renders the published version on every request. Done when the three artboard states can be reproduced by changing stored data alone. **Done 2026-12-02.** Tests publish each state and resolve it (`src/content/store.test.ts`), and each state was also checked in a browser at 1440px after writing it straight into the SQLite rows.
 3. **Admin editing.** Forms for the seasonal strip, hero, the three slide layouts and tiles; enable and disable; reorder; guardrails; autosave to the draft. Every write calls `requireEditor()` from the first server function onward.
 4. **Draft, publish and preview.** The split-screen preview, Publish, Revert, and device widths.
 5. **Schedules and media.** Schedule fields, the preview date and item states; upload with resizing, alt text and focal point; image-or-video hero background.
@@ -264,7 +279,7 @@ Made by Claude during the port on 2026-12-02; none was discussed with Kevin.
 
 ## Assumptions and open questions
 
-None of these block step 1.
+None of these blocks the next build step.
 
 1. **Where the demo runs.** Assumed: locally, or on one machine with a disk. Not confirmed.
 2. **"Customizable admin UI".** Assumed to mean that developers tailor the admin per client in code, not that editors configure it. Kevin was asked and has not answered.
@@ -275,3 +290,4 @@ None of these block step 1.
 7. **Glossary.** The terms in `CONTEXT.md` were chosen by Claude from the design's own labels; "banner" and "card" were deliberately retired as ambiguous. Kevin has not reviewed them.
 8. **Seasonal strip on phones.** The seed uses the desktop message, which wraps to three lines at 390px. The Mobile artboard shows a shorter message ("Save in the pro shop"). Options: accept the wrap, cap the message length, or add an optional short message for phones.
 9. **Sale slide on phones.** No artboard shows it. Ported as the desktop layout stacked, it is about 1,000px tall, and because the carousel is as tall as its tallest slide, the other slides grow to match on phones while the sale is visible. Options: a compact phone layout for the sale slide (for example, offers as figures only), or letting the carousel's height follow the current slide on phones.
+10. **Still unchecked.** Which dnd-kit package is the current recommendation for a sortable list (step 3), and Drizzle's SQL Server support, only if Azure SQL becomes the production database.

@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import type { Link } from "@/content/types";
+import type { Link } from "@/content/schema";
 
 /** An anchor for an editor-supplied link, opening a new tab when asked to. */
 export function ContentLink({

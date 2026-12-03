@@ -1,5 +1,5 @@
 import Image from "next/image";
-import type { GiftCardSlide, Link, PromoSlide, SaleSlide, StandardSlide } from "@/content/types";
+import type { GiftCardSlide, Link, PromoSlide, SaleSlide, StandardSlide } from "@/content/schema";
 import logo from "./brand/logo.png";
 import { Carousel } from "./carousel";
 import { ContentLink } from "./content-link";

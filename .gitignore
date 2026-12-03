@@ -42,3 +42,6 @@ next-env.d.ts
 
 # browser screenshots from local checks
 /.playwright-mcp/
+
+# content database (build step 2)
+/data/

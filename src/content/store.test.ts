@@ -1,0 +1,178 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { resolveContent } from "./resolve";
+import type { ContentDocument } from "./schema";
+import { seedContent, seedMedia } from "./seed";
+import { openContentStore, SEED_ACTOR, type ContentStore } from "./store";
+
+const KEVIN = { id: "kevin", name: "Kevin" };
+const DEMO_EDITOR = { id: "demo-editor", name: "Demo editor" };
+
+let clock: Date;
+let store: ContentStore;
+
+beforeEach(() => {
+  clock = new Date("2026-12-02T18:00:00Z");
+  store = openContentStore(":memory:", { now: () => clock });
+});
+
+afterEach(() => store.close());
+
+/** Moves the clock forward so each write gets a later time. */
+const tick = () => (clock = new Date(clock.getTime() + 60_000));
+
+const slideIds = (doc: ContentDocument) => doc.promoCarousel.slides.map((s) => s.id);
+
+/** Returns a copy of `doc` with the slide `id` moved to `index`. */
+function moveSlide(doc: ContentDocument, id: string, index: number): ContentDocument {
+  const slides = doc.promoCarousel.slides.filter((s) => s.id !== id);
+  slides.splice(index, 0, doc.promoCarousel.slides.find((s) => s.id === id)!);
+  return { ...doc, promoCarousel: { slides } };
+}
+
+describe("a new content store", () => {
+  it("starts with the seed content as the draft and as the first published version", async () => {
+    const draft = await store.getDraft();
+    const published = await store.getPublished();
+    expect(draft.document).toEqual(seedContent);
+    expect(published.document).toEqual(seedContent);
+    expect(published.publishedBy).toEqual(SEED_ACTOR);
+    expect(published.publishedAt).toEqual(clock);
+  });
+
+  it("lists the seed media", async () => {
+    const media = await store.listMedia();
+    expect(media.map((m) => m.id).sort()).toEqual(seedMedia.map((m) => m.id).sort());
+  });
+
+  it("keeps its content when reopened, instead of seeding again", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "redtail-store-"));
+    const file = path.join(dir, "nested", "content.db");
+    const first = openContentStore(file);
+    try {
+      await first.saveDraft({ ...seedContent, hero: { ...seedContent.hero, headline: "Edited" } });
+      await first.publish(KEVIN);
+    } finally {
+      first.close();
+    }
+    const second = openContentStore(file);
+    try {
+      expect((await second.getDraft()).document.hero.headline).toBe("Edited");
+      expect((await second.getPublished()).document.hero.headline).toBe("Edited");
+    } finally {
+      second.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("saving the draft", () => {
+  it("changes the draft but not what visitors see", async () => {
+    tick();
+    const draft = await store.saveDraft(moveSlide(seedContent, "gift-card", 0));
+    expect(draft.updatedAt).toEqual(clock);
+    expect(slideIds((await store.getDraft()).document)).toEqual(["gift-card", "holiday-sale", "intro-clinics", "junior-camps"]);
+    expect((await store.getPublished()).document).toEqual(seedContent);
+  });
+
+  it("refuses a document the schema refuses and keeps the previous draft", async () => {
+    const invalid = { ...seedContent, hero: { ...seedContent.hero, headline: "" } };
+    await expect(store.saveDraft(invalid)).rejects.toThrow();
+    expect((await store.getDraft()).document).toEqual(seedContent);
+  });
+
+  it("stores the schema's normalised form", async () => {
+    await store.saveDraft({ ...seedContent, hero: { ...seedContent.hero, headline: "  Swing  " } });
+    expect((await store.getDraft()).document.hero.headline).toBe("Swing");
+  });
+});
+
+describe("publishing", () => {
+  it("makes the draft the newest published version, recording who and when", async () => {
+    const first = await store.getPublished();
+    await store.saveDraft(moveSlide(seedContent, "gift-card", 0));
+    tick();
+    const published = await store.publish(KEVIN);
+    expect(published.id).toBeGreaterThan(first.id);
+    expect(published.publishedBy).toEqual(KEVIN);
+    expect(published.publishedAt).toEqual(clock);
+    expect(await store.getPublished()).toEqual(published);
+  });
+
+  it("snapshots the draft: later edits do not change the published version", async () => {
+    await store.saveDraft(moveSlide(seedContent, "gift-card", 0));
+    await store.publish(KEVIN);
+    await store.saveDraft(seedContent);
+    expect(slideIds((await store.getPublished()).document)[0]).toBe("gift-card");
+  });
+});
+
+describe("reverting", () => {
+  it("replaces the draft with the newest published version", async () => {
+    await store.saveDraft(moveSlide(seedContent, "gift-card", 0));
+    await store.publish(KEVIN);
+    await store.saveDraft({ ...seedContent, hero: { ...seedContent.hero, headline: "Unwanted" } });
+    tick();
+    const draft = await store.revert();
+    expect(draft.updatedAt).toEqual(clock);
+    expect((await store.getDraft()).document).toEqual((await store.getPublished()).document);
+    expect(slideIds(draft.document)[0]).toBe("gift-card");
+  });
+});
+
+describe("demo reset", () => {
+  it("returns the draft and the published page to the seed content", async () => {
+    await store.saveDraft(moveSlide(seedContent, "gift-card", 0));
+    await store.publish(KEVIN);
+    await store.saveDraft({ ...seedContent, hero: { ...seedContent.hero, headline: "Unpublished" } });
+    tick();
+    const published = await store.demoReset(DEMO_EDITOR);
+    expect(published.document).toEqual(seedContent);
+    expect(published.publishedBy).toEqual(DEMO_EDITOR);
+    expect((await store.getPublished()).document).toEqual(seedContent);
+    expect((await store.getDraft()).document).toEqual(seedContent);
+  });
+});
+
+// The build-step-2 acceptance check: the design's three content states come
+// from stored data alone, with no code change.
+describe("the design's content states", () => {
+  const DEC_10 = new Date("2026-12-10T20:00:00Z");
+
+  async function visibleAfterPublishing(doc: ContentDocument, now = DEC_10) {
+    await store.saveDraft(doc);
+    await store.publish(KEVIN);
+    const resolved = resolveContent((await store.getPublished()).document, now);
+    return { strip: resolved.seasonalStrip !== null, slides: resolved.promoSlides.map((s) => s.id) };
+  }
+
+  it("Option 1: strip on; clinics, junior camps, gift card", async () => {
+    const resolved = resolveContent((await store.getPublished()).document, DEC_10);
+    expect(resolved.seasonalStrip).not.toBeNull();
+    expect(resolved.promoSlides.map((s) => s.id)).toEqual(["intro-clinics", "junior-camps", "gift-card"]);
+  });
+
+  it("Giftcard: the gift card slide first", async () => {
+    const doc = moveSlide(seedContent, "gift-card", 0);
+    expect(await visibleAfterPublishing(doc)).toEqual({
+      strip: true,
+      slides: ["gift-card", "intro-clinics", "junior-camps"],
+    });
+  });
+
+  it("Holiday sale: strip off, the sale slide first until December 24 ends in Beaverton", async () => {
+    const doc = structuredClone(seedContent);
+    doc.seasonalStrip.enabled = false;
+    const sale = doc.promoCarousel.slides[0];
+    sale.enabled = true;
+    sale.schedule = { startsAt: null, endsAt: "2026-12-25T08:00:00Z" }; // midnight, Pacific time
+    expect(await visibleAfterPublishing(doc)).toEqual({
+      strip: false,
+      slides: ["holiday-sale", "intro-clinics", "junior-camps", "gift-card"],
+    });
+    const dec26 = resolveContent((await store.getPublished()).document, new Date("2026-12-26T20:00:00Z"));
+    expect(dec26.promoSlides.map((s) => s.id)).toEqual(["intro-clinics", "junior-camps", "gift-card"]);
+  });
+});

@@ -1,4 +1,4 @@
-import type { SaleSlide } from "@/content/types";
+import type { SaleSlide } from "@/content/schema";
 import { BUSINESS } from "./business";
 import { ContentLink } from "./content-link";
 import { CloseIcon } from "./icons";

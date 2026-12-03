@@ -1,3 +1,7 @@
 ignoredBuiltDependencies:
   - sharp
+  - esbuild
   - unrs-resolver
+
+onlyBuiltDependencies:
+  - better-sqlite3

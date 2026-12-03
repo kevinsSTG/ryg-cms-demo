@@ -1,4 +1,15 @@
-import type { ContentDocument, ResolvedContent, Scheduled, Toggle } from "./types";
+import type { ContentDocument, Hero, PromoSlide, Scheduled, SeasonalStrip, TileRow, Toggle } from "./schema";
+
+/**
+ * What the page renders: only the items visible at one moment. Components
+ * receive this and contain no visibility logic (ADR-0004).
+ */
+export type ResolvedContent = {
+  seasonalStrip: SeasonalStrip | null;
+  hero: Hero;
+  promoSlides: PromoSlide[];
+  tileRow: TileRow;
+};
 
 /**
  * An item is visible at `now` when it is enabled and `now` falls inside its

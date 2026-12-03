@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isVisible, resolveContent } from "./resolve";
 import { seedContent } from "./seed";
-import type { ContentDocument, PromoSlide, Schedule } from "./types";
+import type { ContentDocument, PromoSlide, Schedule } from "./schema";
 
 const NOW = new Date("2026-12-10T20:00:00Z");
 

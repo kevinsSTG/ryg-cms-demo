@@ -1,5 +1,5 @@
 import Image from "next/image";
-import type { ImageUse } from "@/content/types";
+import type { ImageUse } from "@/content/schema";
 import { mediaUrl } from "@/media/url";
 
 /** Fills its positioned parent, cropped around the image's focal point. */

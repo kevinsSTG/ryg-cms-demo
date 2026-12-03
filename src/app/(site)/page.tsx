@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { LandingPage } from "@/components/site/landing-page";
 import { resolveContent } from "@/content/resolve";
-import { seedContent } from "@/content/seed";
+import { contentStore } from "@/content/store";
 
 // Rendered on every request, never prerendered or cached, because schedules
 // make the page depend on the clock (ADR-0004). The whole page is content, so
@@ -9,7 +9,9 @@ import { seedContent } from "@/content/seed";
 export const instant = false;
 
 export default async function HomePage() {
+  // Before the read: better-sqlite3 is synchronous, so without this the query
+  // would run once at build time and the page would never change.
   await connection();
-  // Build step 2 replaces the seed with the newest published version.
-  return <LandingPage content={resolveContent(seedContent, new Date())} />;
+  const { document } = await contentStore().getPublished();
+  return <LandingPage content={resolveContent(document, new Date())} />;
 }
