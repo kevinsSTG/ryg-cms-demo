@@ -106,3 +106,11 @@ export const PlayIcon = () => (
     <path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5Z" />
   </Icon>
 );
+
+export const MoreIcon = () => (
+  <Icon fill="currentColor" stroke="none">
+    <circle cx={3.5} cy={8} r={1.25} />
+    <circle cx={8} cy={8} r={1.25} />
+    <circle cx={12.5} cy={8} r={1.25} />
+  </Icon>
+);

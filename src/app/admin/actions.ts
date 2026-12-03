@@ -9,8 +9,8 @@ import { removeMediaFile } from "@/media/storage";
 // Server functions for the admin. Each one is reachable by a direct POST, so
 // each passes the authorization seam itself before touching the store
 // (ADR-0005): requireEditor() for the draft and media, requirePublisher() for
-// publishing. Uploads are not here but in the route handler media/route.ts,
-// because server functions accept at most 1 MB per request.
+// publishing and demo reset. Uploads are not here but in the route handler
+// media/route.ts, because server functions accept at most 1 MB per request.
 //
 // None of them asks Next.js to re-render the admin page: the editor keeps the
 // draft in client state and updates it from what these return.
@@ -81,6 +81,44 @@ export async function revertDraft(): Promise<RevertDraftResult> {
     document: draft.document,
     savedAt: draft.updatedAt.toISOString(),
     published: summarize(published),
+  };
+}
+
+export type DemoResetResult =
+  | {
+      ok: true;
+      document: ContentDocument;
+      savedAt: string;
+      published: PublishedSummary;
+      /** The uploads the reset deleted, for the media library to forget. */
+      removedMediaIds: string[];
+    }
+  | { ok: false; error: string };
+
+/**
+ * Demo reset: the draft and the published page go back to the seed content,
+ * published as a new version, and every upload is deleted, since nothing uses
+ * it any more. It changes what visitors see, so it passes the publish check.
+ * Returns the new draft so the editor can show it.
+ */
+export async function demoReset(): Promise<DemoResetResult> {
+  const publisher = await requirePublisher();
+  const reset = await contentStore().demoReset(publisher);
+  // The media table no longer lists them, so /media/<id> already answers 404;
+  // a file that cannot be removed now is only left over on disk.
+  await Promise.all(
+    reset.removedMedia.map((media) =>
+      removeMediaFile(media.id, media.contentType).catch((error: unknown) =>
+        console.error(`Demo reset: could not remove the file for media ${media.id}`, error),
+      ),
+    ),
+  );
+  return {
+    ok: true,
+    document: reset.draft.document,
+    savedAt: reset.draft.updatedAt.toISOString(),
+    published: summarize(reset.published),
+    removedMediaIds: reset.removedMedia.map((media) => media.id),
   };
 }
 

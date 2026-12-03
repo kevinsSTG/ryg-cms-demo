@@ -130,4 +130,4 @@ The spot in an image that must stay in view when the image is cropped to fill a 
 The starting content that reproduces the Option 1 design.
 
 **Demo reset**:
-Returning both the draft and the published page to the seed content.
+Returning both the draft and the published page to the seed content, and deleting every upload from the media library. The seed content is published as a new published version.

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
-import { publishDraft, revertDraft, saveDraft, type PublishedSummary } from "@/app/admin/actions";
+import { demoReset, publishDraft, revertDraft, saveDraft, type PublishedSummary } from "@/app/admin/actions";
 import logoMark from "@/components/site/brand/logo-mark.png";
 import { usedMediaIds } from "@/content/media-use";
 import { contentDocumentSchema, type ContentDocument } from "@/content/schema";
@@ -13,7 +13,7 @@ import { HeroForm } from "./hero-form";
 import { ExternalIcon } from "./icons";
 import { PreviewPane } from "./preview-pane";
 import { PromoCarouselForm } from "./promo-carousel-form";
-import { describePublished, PublishControls, type Notice } from "./publish-controls";
+import { describePublished, PublishControls, type Busy, type Notice } from "./publish-controls";
 import { SaveStatusIndicator } from "./save-status";
 import { SeasonalStripForm } from "./seasonal-strip-form";
 import type { Expansion } from "./section-form";
@@ -25,7 +25,7 @@ import { useAutosave } from "./use-autosave";
 // validates it with the content schema on every change, and autosaves it to
 // the draft whenever it is valid (see use-autosave.ts). Beside it, the
 // preview shows the stored draft at the preview date and follows each save.
-// Publish and Revert sit in the header.
+// Publish, Revert and demo reset sit in the header.
 
 const SECTIONS = [
   { id: "seasonal-strip", title: "Seasonal strip" },
@@ -94,7 +94,9 @@ export function DraftEditor({
   const [published, setPublished] = useState(initialPublished);
   /** Whether the stored draft differs from the newest published version, as of the last answer from the server. */
   const [unpublishedChanges, setUnpublishedChanges] = useState(initialUnpublishedChanges);
-  const [busy, setBusy] = useState<"publishing" | "reverting" | null>(null);
+  const [busy, setBusy] = useState<Busy | null>(null);
+  /** Revert and demo reset replace the draft: the form waits for them. */
+  const replacingDraft = busy === "reverting" || busy === "resetting";
   const [notice, setNotice] = useState<Notice | null>(null);
   // On narrow screens the editor and the preview take turns.
   const [view, setView] = useState<"edit" | "preview">("edit");
@@ -105,8 +107,8 @@ export function DraftEditor({
     savedAt,
     save: saveDraft,
     onSaved: (result) => setUnpublishedChanges(result.unpublishedChanges),
-    // A revert replaces the draft; a save waiting to be sent would overwrite it.
-    paused: busy === "reverting",
+    // A save waiting to be sent would overwrite the draft a revert or demo reset puts in place.
+    paused: replacingDraft,
   });
 
   useEffect(() => {
@@ -163,6 +165,30 @@ export function DraftEditor({
       }
     } catch {
       setNotice({ kind: "error", text: "Not reverted: the server could not be reached." });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function runDemoReset() {
+    if (busy) return;
+    setBusy("resetting");
+    setNotice(null);
+    try {
+      const result = await demoReset();
+      if (result.ok) {
+        setDoc(result.document);
+        autosave.reset(result.document, result.savedAt);
+        setPublished(result.published);
+        setUnpublishedChanges(false);
+        const removed = new Set(result.removedMediaIds);
+        setMediaItems((items) => items.filter((m) => !removed.has(m.id)));
+        setNotice({ kind: "done", text: `Demo reset: the seed content is published as version ${result.published.id}` });
+      } else {
+        setNotice({ kind: "error", text: `Not reset: ${result.error}` });
+      }
+    } catch {
+      setNotice({ kind: "error", text: "Not reset: the server could not be reached." });
     } finally {
       setBusy(null);
     }
@@ -247,17 +273,19 @@ export function DraftEditor({
                   published={published}
                   pendingChanges={unpublishedChanges || autosave.unsaved}
                   publishBlockedBy={publishBlockedBy}
+                  uploadCount={mediaItems.filter((m) => !m.seed).length}
                   busy={busy}
                   notice={notice}
                   onPublish={publish}
                   onRevert={revert}
+                  onDemoReset={runDemoReset}
                 />
               </div>
             </header>
 
             <div className="lg:flex lg:items-start">
               <main
-                inert={busy === "reverting"}
+                inert={replacingDraft}
                 className={`${view === "edit" ? "block" : "hidden"} lg:block lg:w-[clamp(440px,40vw,640px)] lg:shrink-0 lg:border-r lg:border-line-soft`}
               >
                 <div className="mx-auto max-w-3xl space-y-6 px-4 pt-8 pb-24 sm:px-6">

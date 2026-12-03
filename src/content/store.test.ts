@@ -128,11 +128,35 @@ describe("demo reset", () => {
     await store.publish(KEVIN);
     await store.saveDraft({ ...seedContent, hero: { ...seedContent.hero, headline: "Unpublished" } });
     tick();
-    const published = await store.demoReset(DEMO_EDITOR);
+    const before = await store.getPublished();
+    const { draft, published } = await store.demoReset(DEMO_EDITOR);
     expect(published.document).toEqual(seedContent);
+    expect(published.id).toBeGreaterThan(before.id);
     expect(published.publishedBy).toEqual(DEMO_EDITOR);
-    expect((await store.getPublished()).document).toEqual(seedContent);
-    expect((await store.getDraft()).document).toEqual(seedContent);
+    expect(draft).toEqual({ document: seedContent, updatedAt: clock });
+    expect(await store.getPublished()).toEqual(published);
+    expect(await store.getDraft()).toEqual(draft);
+  });
+
+  it("forgets every upload, even one the draft and the published page used, and returns them", async () => {
+    const photo = { id: "a1b2c3", name: "New photo", contentType: "image/webp", width: 10, height: 10, byteSize: 3 };
+    const clip = { id: "d4e5f6", name: "New clip", contentType: "video/mp4", width: 16, height: 9, byteSize: 5 };
+    await store.addMedia(photo);
+    await store.addMedia(clip);
+    const doc = structuredClone(seedContent);
+    doc.tileRow.tiles[0].image.mediaId = photo.id;
+    await store.saveDraft(doc);
+    await store.publish(KEVIN);
+    const { removedMedia } = await store.demoReset(DEMO_EDITOR);
+    expect(removedMedia.map((m) => m.id).toSorted()).toEqual([photo.id, clip.id]);
+    expect(removedMedia.find((m) => m.id === clip.id)).toMatchObject({ contentType: "video/mp4" });
+    expect((await store.listMedia()).map((m) => m.id).toSorted()).toEqual(seedMedia.map((m) => m.id).toSorted());
+  });
+
+  it("keeps the seed media when there are no uploads", async () => {
+    const { removedMedia } = await store.demoReset(DEMO_EDITOR);
+    expect(removedMedia).toEqual([]);
+    expect(await store.listMedia()).toHaveLength(seedMedia.length);
   });
 });
 

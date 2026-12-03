@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, notInArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { usedMediaIds } from "./media-use";
@@ -42,6 +42,13 @@ export type Media = {
 };
 
 /**
+ * What a demo reset did: the seed content is the draft and the newest
+ * published version, and the uploads it forgot, whose files the caller
+ * removes.
+ */
+export type DemoReset = { draft: Draft; published: PublishedVersion; removedMedia: Media[] };
+
+/**
  * Why media could not be deleted: it does not exist, it is part of the seed
  * content (a demo reset needs it), or the draft or the newest published
  * version uses it.
@@ -61,8 +68,13 @@ export type ContentStore = {
   publish(by: Actor): Promise<PublishedVersion>;
   /** Discards the draft's changes by replacing it with the newest published version. */
   revert(): Promise<Draft>;
-  /** Returns the draft and the published page to the seed content, as a new published version. */
-  demoReset(by: Actor): Promise<PublishedVersion>;
+  /**
+   * Returns the draft and the published page to the seed content, as a new
+   * published version, and forgets every upload: once the draft and the
+   * published page are the seed, nothing uses them. The caller removes their
+   * files. Missing seed media rows are added back.
+   */
+  demoReset(by: Actor): Promise<DemoReset>;
   listMedia(): Promise<Media[]>;
   getMedia(id: string): Promise<Media | null>;
   /** Records a media file already written to media storage. */
@@ -182,9 +194,17 @@ function createContentStore(sqlite: Database.Database, options: StoreOptions): C
     async demoReset(by) {
       return db.transaction((tx) => {
         const seed = contentDocumentSchema.parse(seedContent);
-        writeDraft(tx, seed);
+        const draft = writeDraft(tx, seed);
         insertSeedMedia(tx);
-        return insertPublished(tx, seed, by);
+        const published = insertPublished(tx, seed, by);
+        // The seed uses only seed media, so no upload is in use any more.
+        // Older published versions may still name them; nothing restores those.
+        const removed = tx
+          .delete(tables.media)
+          .where(notInArray(tables.media.id, [...SEED_MEDIA_IDS]))
+          .returning()
+          .all();
+        return { draft, published, removedMedia: removed.map(toMedia) };
       });
     },
 

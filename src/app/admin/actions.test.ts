@@ -17,7 +17,7 @@ vi.mock("@/auth/require-editor", () => ({
   requirePublisher: () => requirePublisher(),
 }));
 
-const { deleteMedia, publishDraft, revertDraft, saveDraft } = await import("./actions");
+const { deleteMedia, demoReset, publishDraft, revertDraft, saveDraft } = await import("./actions");
 const { contentStore } = await import("@/content/store");
 const { saveMediaFile } = await import("@/media/storage");
 
@@ -118,6 +118,62 @@ describe("revertDraft", () => {
       published: { publishedBy: PUBLISHER.name },
     });
     expect(await saveDraft(draft.document)).toMatchObject({ ok: true, unpublishedChanges: false });
+  });
+});
+
+describe("demoReset", () => {
+  const upload = { id: "fedcba9876543210", name: "Test upload", contentType: "image/webp", width: 10, height: 10, byteSize: 3 };
+  const file = path.join(mediaDir, `${upload.id}.webp`);
+  // The store's demo reset after each test forgets the row; the file is ours to remove.
+  afterEach(() => rmSync(file, { force: true }));
+
+  /** An edited, published draft that uses an upload, and an unpublished edit on top. */
+  async function changeEverything() {
+    await contentStore().addMedia(upload);
+    await saveMediaFile(upload.id, upload.contentType, new Uint8Array([1, 2, 3]));
+    const doc = withHeadline("Published headline");
+    doc.tileRow = structuredClone(seedContent.tileRow);
+    doc.tileRow.tiles[0].image.mediaId = upload.id;
+    await saveDraft(doc);
+    await publishDraft();
+    await saveDraft({ ...doc, hero: { ...doc.hero, headline: "Unpublished headline" } });
+  }
+
+  it("passes the publish check before changing anything", async () => {
+    await changeEverything();
+    requirePublisher.mockRejectedValue(new Error("Not allowed to publish"));
+    await expect(demoReset()).rejects.toThrow("Not allowed to publish");
+    expect((await contentStore().getDraft()).document.hero.headline).toBe("Unpublished headline");
+    expect((await contentStore().getPublished()).document.hero.headline).toBe("Published headline");
+    expect(await contentStore().getMedia(upload.id)).not.toBeNull();
+    expect(existsSync(file)).toBe(true);
+  });
+
+  it("puts the seed back as the draft and the newest published version, recording the publisher", async () => {
+    await changeEverything();
+    const before = await contentStore().getPublished();
+    const result = await demoReset();
+    const draft = await contentStore().getDraft();
+    const after = await contentStore().getPublished();
+    expect(after.id).toBeGreaterThan(before.id);
+    expect(after.document).toEqual(seedContent);
+    expect(after.publishedBy).toEqual(PUBLISHER);
+    expect(draft.document).toEqual(seedContent);
+    expect(result).toEqual({
+      ok: true,
+      document: seedContent,
+      savedAt: draft.updatedAt.toISOString(),
+      published: { id: after.id, publishedAt: after.publishedAt.toISOString(), publishedBy: PUBLISHER.name },
+      removedMediaIds: [upload.id],
+    });
+  });
+
+  it("deletes the uploads, rows and files, and keeps the seed media", async () => {
+    await changeEverything();
+    await demoReset();
+    expect(await contentStore().getMedia(upload.id)).toBeNull();
+    expect(existsSync(file)).toBe(false);
+    expect(await contentStore().listMedia()).toHaveLength(seedMedia.length);
   });
 });
 

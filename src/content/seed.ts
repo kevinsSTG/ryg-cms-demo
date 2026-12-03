@@ -2,7 +2,9 @@ import type { ContentDocument, ImageUse, Link } from "./schema";
 import type { Media } from "./store";
 
 // Seed content: reproduces the "Option 1" artboard of the design. Copy is the
-// desktop artboard's where desktop and mobile differ. Media ids are the
+// desktop artboard's where desktop and mobile differ, except four alt texts
+// that described photos the design does not have: they describe the photos
+// shown (docs/plan.md, step 6). Media ids are the
 // design's blob ids; the files live in seed/media/.
 
 const SCHEDULE_URL = "https://app-myredtail-test.azurewebsites.net/account/schedule";
@@ -75,7 +77,7 @@ export const seedContent: ContentDocument = {
         type: "sale",
         enabled: false,
         schedule: NO_SCHEDULE,
-        image: image(MEDIA.proShop, "Clubs, bags and apparel in the Redtail pro shop"),
+        image: image(MEDIA.proShop, "The red-roofed Redtail pro shop seen from the lawn"),
         badge: "THROUGH DEC. 24",
         tag: "HOLIDAY SALE",
         title: "REDTAIL'S ANNUAL STOREWIDE HOLIDAY SALE",
@@ -171,7 +173,7 @@ export const seedContent: ContentDocument = {
         schedule: NO_SCHEDULE,
         image: image(
           MEDIA.clinics,
-          "Instructor coaching a small group on the putting green outside the clubhouse",
+          "Golfer silhouetted mid-swing against the sunset, a flag on the green behind",
           SLIDE_FOCAL_POINT,
         ),
         tag: "CLASSES FORMING NOW",
@@ -233,7 +235,7 @@ export const seedContent: ContentDocument = {
       {
         id: "custom-fitting",
         enabled: true,
-        image: image(MEDIA.fitting, "Golfer hitting from a TrackMan-equipped range bay"),
+        image: image(MEDIA.fitting, "Club head lined up behind a ball on the fairway"),
         title: "CUSTOM FITTING",
         body: "Golf Digest Best Clubfitters in America, with TrackMan™ 4 ball-flight analysis.",
         href: "#",
@@ -241,7 +243,7 @@ export const seedContent: ContentDocument = {
       {
         id: "lessons",
         enabled: true,
-        image: image(MEDIA.lessons, "Instructor coaching a small group on the putting green"),
+        image: image(MEDIA.lessons, "A row of irons and golf balls on the grass"),
         title: "LESSONS",
         body: "Private lessons and clinics with PGA, LPGA and RYG-certified pros.",
         href: "#",
