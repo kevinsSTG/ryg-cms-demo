@@ -85,6 +85,9 @@ To make the current draft the newest published version.
 To discard the draft's changes by replacing it with the newest published version.
 _Avoid_: Undo, rollback
 
+**Unpublished changes**:
+Whatever makes the draft differ from the newest published version. Visitors do not see them until the draft is published.
+
 **Enabled**:
 An item's on/off switch, set by an editor.
 _Avoid_: Active, visible, toggled

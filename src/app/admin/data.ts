@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { requireEditor } from "@/auth/require-editor";
-import { contentStore, type Draft, type Media } from "@/content/store";
+import { contentStore, type Draft, type Media, type PublishedVersion } from "@/content/store";
 
 // Reads for the admin's server components. Each waits for a real request,
 // because better-sqlite3 is synchronous and would otherwise run once at build
@@ -11,6 +11,13 @@ export async function readDraft(): Promise<Draft> {
   await connection();
   await requireEditor();
   return contentStore().getDraft();
+}
+
+/** The newest published version, to compare the draft with and to say who published it. */
+export async function readPublished(): Promise<PublishedVersion> {
+  await connection();
+  await requireEditor();
+  return contentStore().getPublished();
 }
 
 /** Everything the media table knows, for showing which image an item uses. */

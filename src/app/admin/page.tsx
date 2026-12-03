@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DraftEditor } from "@/components/admin/draft-editor";
-import { readDraft, readMedia } from "./data";
+import { sameContent } from "@/content/same-content";
+import { readDraft, readMedia, readPublished } from "./data";
 
 export const metadata: Metadata = {
   title: "Admin · Redtail Golf Center",
@@ -14,11 +15,17 @@ export const metadata: Metadata = {
 export const instant = false;
 
 export default async function AdminPage() {
-  const [draft, media] = await Promise.all([readDraft(), readMedia()]);
+  const [draft, published, media] = await Promise.all([readDraft(), readPublished(), readMedia()]);
   return (
     <DraftEditor
       initialDocument={draft.document}
       savedAt={draft.updatedAt.toISOString()}
+      published={{
+        id: published.id,
+        publishedAt: published.publishedAt.toISOString(),
+        publishedBy: published.publishedBy.name,
+      }}
+      unpublishedChanges={!sameContent(draft.document, published.document)}
       media={media.map(({ id, name, width, height, contentType }) => ({ id, name, width, height, contentType }))}
     />
   );

@@ -1,17 +1,6 @@
 import { AlertIcon, CheckIcon } from "./icons";
+import { formatAdminTime } from "./time";
 import type { SaveStatus } from "./use-autosave";
-
-// Times in the admin are shown in the business's timezone (ADR-0004), which
-// also makes the server and browser render the same text.
-const BUSINESS_TIME_ZONE = "America/Los_Angeles";
-
-const savedTime = new Intl.DateTimeFormat("en-US", {
-  timeZone: BUSINESS_TIME_ZONE,
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
 
 /** Whether the draft holds the form's latest changes, and what to do if not. */
 export function SaveStatusIndicator({
@@ -33,7 +22,7 @@ export function SaveStatusIndicator({
           <span className="text-emerald-400">
             <CheckIcon />
           </span>
-          <span className="truncate text-white/80">Draft saved {savedTime.format(status.savedAt)}</span>
+          <span className="truncate text-white/80">Draft saved {formatAdminTime(status.savedAt)}</span>
         </>
       )}
       {status.kind === "saving" && (
