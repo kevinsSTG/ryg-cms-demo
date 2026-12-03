@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+/* Colours and fonts from the design (docs/plan.md, "Format notes"). */
+@theme {
+  --color-accent: #c0281b;
+  --color-link: #a82b1b;
+  --color-link-hover: #7e1f13;
+  --color-ink: #141714;
+  --color-body: #26292b;
+  --color-body-2: #3b3f42;
+  --color-night: #16181a;
+  --color-slate: #3a4046;
+  --color-page: #f2f5f7;
+  --color-line: #c9ced4;
+  --color-line-soft: #d8dde2;
+  --color-muted: #5a5e61;
+  --color-muted-2: #5c6166;
+  --color-tag: #fbeae7;
+  --color-dot: #b9bfc5;
+  --color-icon: #1e2124;
+
+  --shadow-card: 0 20px 40px rgba(10, 20, 12, 0.18);
+  --shadow-float: 0 8px 20px rgba(10, 20, 12, 0.18);
+
+  --animate-menu-in: menu-in 0.28s ease-out;
+  @keyframes menu-in {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-bebas), Oswald, sans-serif;
+  --font-serif: var(--font-cormorant), Georgia, serif;
+}
+
+/* One-off effects from the design that are not worth expressing as utilities. */
+@layer components {
+  .hero-height {
+    height: 700px;
+  }
+  @media (width >= 64rem) {
+    .hero-height {
+      /* --strip-h is set by the page: the seasonal strip's height, or 0. */
+      height: clamp(720px, calc(100svh - var(--strip-h, 0px)), 1080px);
+    }
+  }
+
+  .hero-scrim {
+    background: linear-gradient(
+      180deg,
+      rgba(12, 13, 15, 0.66) 0%,
+      rgba(12, 13, 15, 0.46) 35%,
+      rgba(12, 13, 15, 0.5) 65%,
+      rgba(12, 13, 15, 0.72) 100%
+    );
+  }
+
+  .tile-scrim {
+    background: linear-gradient(
+      180deg,
+      rgba(12, 13, 15, 0.75) 0%,
+      rgba(12, 13, 15, 0.2) 40%,
+      rgba(12, 13, 15, 0.1) 52%,
+      rgba(12, 13, 15, 0.6) 75%,
+      rgba(12, 13, 15, 0.9) 100%
+    );
+  }
+
+  .glass-button {
+    background: rgba(40, 30, 30, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    transition:
+      background-color 0.2s ease,
+      transform 0.2s ease;
+  }
+  .glass-button:hover,
+  .glass-button:focus-visible {
+    background: rgba(255, 255, 255, 0.24);
+    transform: scale(1.03);
+  }
+
+  .glass-dark {
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(17, 18, 20, 0.45);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    transition: background-color 0.2s ease;
+  }
+  .glass-dark:hover,
+  .glass-dark:focus-visible {
+    background: rgba(17, 18, 20, 0.7);
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Sale details is a modal <dialog>; keep the page behind it still. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* "Print this coupon" prints only the coupon it belongs to. */
+@media print {
+  body:has([data-print-target]) * {
+    visibility: hidden;
+  }
+  [data-print-target],
+  [data-print-target] * {
+    visibility: visible;
+  }
+  [data-print-target] {
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 100%;
+  }
+  [data-print-target] button {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -39,6 +39,8 @@ Versions are the latest published on 2026-12-02; the machine has Node 22.19.0 an
 
 The SQLite driver and the dnd-kit package flavour are not decided; pick at scaffold time.
 
+Installed at scaffold (2026-12-02): next 16.5.0, react 19.3.1, tailwindcss 4.3.3 through `@tailwindcss/turbopack`, TypeScript 5.9.3 (chosen by `create-next-app`), and Vitest 5.1.2 for unit tests. `create-next-app` turned on Cache Components and Partial Prefetching; see ADR-0004 for what that means for the landing page.
+
 ## Design source
 
 The design is a Design canvas artifact titled "Redtail Landing Refresh".
@@ -237,9 +239,23 @@ src/
   components/admin/          form fields, sortable list, preview frame
 ```
 
+## Decisions made while porting (build step 1)
+
+Made by Claude during the port on 2026-12-02; none was discussed with Kevin.
+
+- **Where things live.** The five design files are in `design/project/`. Content media is in `seed/media/`, named by the design's blob ids, which are also the seed's media ids. The two logos are site chrome, not content, so they are in `src/components/site/brand/`. Media is served from `/media/<id>` by a route handler with HTTP Range support (needed to seek in, and in Safari to play, video), reading through `src/media/storage.ts`.
+- **Breakpoint.** The Mobile artboard's layout applies below 1024px (`lg`), the desktop layout from 1024px. The promo arrows sit beside the slide from 1280px (`xl`); below that there is no room, so they sit either side of the dots, as on the Mobile artboard.
+- **Carousel height.** Every slide sits in one grid cell, so the carousel is always as tall as its tallest visible slide, at every width, and does not jump between slides. Standard and gift card slides are at least 360px (desktop) or 560px (phone); the sale slide is at least 548px. This reproduces both artboards.
+- **No visible slide.** The carousel is not rendered and the hero stops reserving space for it. With one slide, arrows and dots are hidden.
+- **Offers have one figure and one order.** The sale slide and sale details show the offers in the same (array) order with the same figure. This departs from the modal artboard, which reorders them and writes "50% BONUS" where the slide says "50%". Each offer still has a short `summary` for the slide and a longer `detail` for sale details.
+- **Sale details** is a native modal `<dialog>`. Its contact footer is fixed in code; its "Shop the sale" button reuses the slide's primary link. "Print this coupon" prints only that coupon.
+- **Fixed-in-code copy uses the fuller version.** The phone menu shows the desktop's twelve links (the Mobile artboard omits "Men's club" and "Women's clubs"). "Get directions" links to Google Maps (the desktop artboard has `#`).
+- **Hero video** starts from script, not the `autoplay` attribute, because React does not server-render `muted` and browsers block unmuted autoplay. It stays on its poster when the visitor prefers reduced motion.
+- **`resolveContent` was pulled forward** from step 2 with its tests, because the seed contains a disabled sale slide that the page must hide.
+
 ## Build order
 
-1. **Scaffold and static port.** Create the app. Download the design's media. Port Option 1 to section components with hard-coded seed content, using the Mobile artboard for small screens. Done when the page matches Option 1 at 1440px and the Mobile artboard at 390px.
+1. **Scaffold and static port.** Create the app. Download the design's media. Port Option 1 to section components with hard-coded seed content, using the Mobile artboard for small screens. Done when the page matches Option 1 at 1440px and the Mobile artboard at 390px. **Done 2026-12-02**, checked in a browser at 1440px and 390px. The Holiday sale state and sale details were also checked by editing the seed by hand.
 2. **Schema, store and resolve.** Write the schema, the tables (draft, published versions, media), the seed, and `resolveContent` with tests. The landing page renders the published version on every request. Done when the three artboard states can be reproduced by changing stored data alone.
 3. **Admin editing.** Forms for the seasonal strip, hero, the three slide layouts and tiles; enable and disable; reorder; guardrails; autosave to the draft. Every write calls `requireEditor()` from the first server function onward.
 4. **Draft, publish and preview.** The split-screen preview, Publish, Revert, and device widths.
@@ -257,3 +273,5 @@ None of these block step 1.
 5. **Per-item schedules versus a campaign switch.** Per-item is assumed.
 6. **Real content.** Sale dates, the junior camps price, and real link targets are placeholders in the design.
 7. **Glossary.** The terms in `CONTEXT.md` were chosen by Claude from the design's own labels; "banner" and "card" were deliberately retired as ambiguous. Kevin has not reviewed them.
+8. **Seasonal strip on phones.** The seed uses the desktop message, which wraps to three lines at 390px. The Mobile artboard shows a shorter message ("Save in the pro shop"). Options: accept the wrap, cap the message length, or add an optional short message for phones.
+9. **Sale slide on phones.** No artboard shows it. Ported as the desktop layout stacked, it is about 1,000px tall, and because the carousel is as tall as its tallest slide, the other slides grow to match on phones while the sale is visible. Options: a compact phone layout for the sale slide (for example, offers as figures only), or letting the carousel's height follow the current slide on phones.

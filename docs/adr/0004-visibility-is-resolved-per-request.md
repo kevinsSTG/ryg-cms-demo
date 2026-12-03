@@ -9,6 +9,7 @@ Schedules make the page's output depend on the clock, so a cached or prerendered
 ## Consequences
 
 - The landing page route must be explicitly opted out of Next.js prerendering and caching. Left to its defaults, a page that only reads a local database can be built once and served forever, and schedules silently stop working. Do not "optimise" this away.
+  - **How, in Next.js 16.5** (checked against the docs bundled in `node_modules/next/dist/docs` on 2026-12-02): the app runs with Cache Components on, the `create-next-app` default, and `export const dynamic` no longer exists. The page calls `await connection()` from `next/server` before reading content, which stops prerendering there; the bundled docs name `better-sqlite3` as a driver that needs this, because synchronous queries would otherwise complete at build time. The page also exports `instant = false`, because the whole page is content and has no useful static shell; without it, Next.js asks for a `<Suspense>` boundary around the read. `next build` lists the route as `ƒ (Dynamic)`.
 - Production may add caching only together with invalidation on publish and at every upcoming schedule boundary (the next `startsAt` or `endsAt`).
 - Components contain no visibility logic. They receive content that has already been resolved.
 - "Preview as of a date" costs nothing extra: it is the same function with a different `now`.

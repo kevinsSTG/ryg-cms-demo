@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Redtail Golf Center — Option 1 mobile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Cormorant+Garamond:ital,wght@1,500&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#F2F5F7;font-family:Inter,system-ui,sans-serif;color:#26292B}
+a{color:#A82B1B}a:hover{color:#7E1F13}
+.m-bebas{font-family:'Bebas Neue',Oswald,sans-serif;font-weight:400}
+.m-track{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:0 20px 4px;scrollbar-width:none}
+.m-track::-webkit-scrollbar{display:none}
+.m-tile{flex:0 0 290px;height:400px;scroll-snap-align:start;position:relative;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;text-decoration:none;color:#FFFFFF;background:#3A4046}
+.m-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.m-arrow{width:44px;height:44px;border-radius:50%;border:1px solid #C9CED4;background:#FFFFFF;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.m-visit{display:flex;gap:14px;align-items:flex-start;background:#FFFFFF;border:1px solid #D8DDE2;border-radius:14px;padding:16px}
+.h-btn{position:absolute;z-index:31;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.14);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);cursor:pointer;padding:0;transition:background-color .2s ease}
+.h-btn:hover,.h-btn:focus-visible{background:rgba(255,255,255,0.26)}
+.h-panel{position:absolute;z-index:30;top:0;left:0;background:#FFFFFF;box-shadow:0 24px 48px rgba(0,0,0,0.28);display:flex;flex-direction:column;box-sizing:border-box}
+.h-panel a{display:flex;align-items:center;justify-content:space-between;min-height:52px;padding:0 4px;border-bottom:1px solid #E3E7EA;color:#141714;text-decoration:none;font-family:'Bebas Neue',Oswald,sans-serif;font-size:26px;letter-spacing:0.03em}
+.h-panel a:hover{color:#A82B1B}
+.h-panel .h-sub{font-family:Inter,sans-serif;font-size:15px;font-weight:500;letter-spacing:0;min-height:42px;padding-left:16px;border-bottom:0}
+.h-panel .h-btns a{flex:1;justify-content:center;border-radius:4px;font-family:Inter,sans-serif;font-size:15px;font-weight:600;letter-spacing:0;min-height:48px}
+.m-hbtn{position:absolute;z-index:32;display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,0.25);background:rgba(17,18,20,0.45);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);cursor:pointer}
+@keyframes m-slide{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+.m-panel{position:absolute;z-index:31;top:0;left:0;width:240px;min-height:700px;padding:96px 24px 24px;background:rgba(16,18,20,0.96);display:flex;flex-direction:column;box-sizing:border-box;animation:m-slide .28s ease-out}
+.m-panel a{display:flex;align-items:center;min-height:40px;border-bottom:1px solid rgba(255,255,255,0.1);color:#FFFFFF;text-decoration:none;font-family:'Bebas Neue',Oswald,sans-serif;font-size:20px;letter-spacing:0.05em}
+.m-panel .m-sub{font-family:Inter,sans-serif;font-size:13px;font-weight:500;letter-spacing:0;min-height:34px;padding-left:12px;border-bottom:0;color:#D5D8DB}
+.m-cta{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;border-radius:12px;background:rgba(40,30,30,0.5);border:1px solid rgba(255,255,255,0.14);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);color:#FFFFFF;text-decoration:none;font-size:12px;font-weight:500;letter-spacing:0.12em;box-sizing:border-box}
+@media (prefers-reduced-motion: reduce){.m-panel{animation:none}}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 3300px; background: #F2F5F7; font-family: Inter, system-ui, sans-serif; color: #26292B; position: relative">
+
+<!-- SEASONAL STRIP -->
+<a href="#" style="display: flex; justify-content: center; align-items: center; gap: 8px; background: #16181A; color: #FFFFFF; text-decoration: none; font-size: 13px; padding: 10px 16px; min-height: 44px; box-sizing: border-box"><span style="font-weight: 700; background: {{accent}}; padding: 3px 8px; border-radius: 999px; font-size: 11px">Holiday sale</span><span>Save in the pro shop</span><span style="font-weight: 600; text-decoration: underline; text-underline-offset: 3px">See the sale</span></a>
+
+<!-- MENU: hamburger on a glass circle, drawer from the left -->
+<button type="button" class="m-hbtn" onClick="{{toggleMenu}}" aria-label="{{menuLabel}}" aria-expanded="{{menuExpanded}}" style="top: {{menuTop}}px; left: 16px">
+  <sc-if value="{{menuClosed}}" hint-placeholder-val="{{true}}"><svg aria-hidden="true" width="18" height="12" viewBox="0 0 20 14" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"><path d="M1 1h18M1 7h18M1 13h18"></path></svg></sc-if>
+  <sc-if value="{{menuOpen}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l12 12M14 2L2 14"></path></svg></sc-if>
+</button>
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{false}}">
+<nav aria-label="Main" class="m-panel" style="top: 44px">
+  <a href="#">FITTING</a>
+  <a href="#">LESSONS</a>
+  <a href="#">JUNIORS</a>
+  <a href="#" style="border-bottom: 0">PLAY</a>
+  <a href="#" class="m-sub">Golf course</a>
+  <a href="#" class="m-sub">Practice range</a>
+  <a href="#" class="m-sub" style="border-bottom: 1px solid rgba(255,255,255,0.1)">Tournaments &amp; events</a>
+  <a href="#">SHOP</a>
+  <a href="#">GIFT CARDS</a>
+  <a href="#">CONTACT</a>
+</nav>
+</sc-if>
+
+<!-- HERO (matches desktop Option 1) -->
+<section style="position: relative; height: 700px; background: #3A4046; color: #FFFFFF; overflow: hidden; display: flex; flex-direction: column">
+  <video src="/_blob/08594054a000285ee872570bb4de645a" poster="/_blob/37150fd5b13bfced69a66d0f101de481" autoplay="" muted="" loop="" playsinline="" aria-hidden="true" ref="{{videoRef}}" style="position: absolute; inset: -30px; width: calc(100% + 60px); height: calc(100% + 60px); object-fit: cover; display: block; filter: blur(6px)"></video>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12,13,15,0.66) 0%, rgba(12,13,15,0.46) 35%, rgba(12,13,15,0.5) 65%, rgba(12,13,15,0.72) 100%)"></div>
+  <a href="#" aria-label="Redtail Golf Center home" style="position: relative; z-index: 1; align-self: center; margin-top: 14px; display: flex; align-items: center; gap: 8px; color: #FFFFFF; text-decoration: none">
+    <img src="/_blob/4f9ab5d49c659daa661d3f666070597c" alt="" style="height: 36px; width: auto; display: block">
+    <span style="font-family: Inter, system-ui, sans-serif; font-weight: 600; font-size: 24px; letter-spacing: -0.045em">RedTail</span>
+  </a>
+  <span style="position: relative; z-index: 1; align-self: center; margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 500; letter-spacing: 0.12em; color: #FFFFFF"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M12 2l3 6.9 7.5.6-5.7 4.9 1.8 7.3L12 17.8 5.4 21.7l1.8-7.3L1.5 9.5 9 8.9z"></path></svg>GOLF DIGEST BEST CLUBFITTERS</span>
+  <div style="position: relative; z-index: 1; flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 20px; text-align: center">
+    <h1 style="margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 500; font-size: 44px; line-height: 1.05; color: #FFFFFF">Raise Your Game<sup style="font-family: Inter, sans-serif; font-style: normal; font-size: 0.3em; vertical-align: top; position: relative; top: 0.4em; margin-left: 2px">™</sup></h1>
+  </div>
+  <div style="position: relative; z-index: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 28px 120px">
+      <a href="https://app-myredtail-test.azurewebsites.net/account/schedule" target="_blank" rel="noopener" class="m-cta">BOOK A TEE TIME</a>
+      <a href="https://app-myredtail-test.azurewebsites.net/account/schedule" target="_blank" rel="noopener" class="m-cta">BOOK A LESSON</a>
+      <a href="https://app-myredtail-test.azurewebsites.net/account/schedule" target="_blank" rel="noopener" class="m-cta">PURCHASE GIFT CARD</a>
+  </div>
+</section>
+
+<!-- TOP CAROUSEL (same 3 slides as desktop: clinics, junior camps, gift card) -->
+<section aria-label="Featured promotion" style="position: relative; z-index: 2; margin: -72px 16px 0">
+  <div style="background: #FFFFFF; border-radius: 14px; overflow: hidden; box-shadow: 0 20px 40px rgba(10,20,12,0.18); height: 560px; display: flex; flex-direction: column">
+    <sc-if value="{{promo.hasPhoto}}" hint-placeholder-val="{{true}}"><img src="{{promo.img}}" alt="{{promo.alt}}" style="width: 100%; height: 200px; object-fit: cover; display: block; flex: none"></sc-if>
+    <sc-if value="{{promo.isGift}}" hint-placeholder-val="{{false}}">
+    <div aria-hidden="true" style="height: 200px; flex: none; background: #3A4046; position: relative; overflow: hidden">
+      <div style="position: absolute; left: 50%; top: 50%; width: 200px; height: 126px; margin: -58px 0 0 -90px; border-radius: 12px; background: #2A2F34; border: 1px solid #4F565D; transform: rotate(7deg)"></div>
+      <div style="position: absolute; left: 50%; top: 50%; width: 200px; height: 126px; margin: -68px 0 0 -110px; border-radius: 12px; background: {{accent}}; box-shadow: 0 16px 30px rgba(0,0,0,0.4); display: flex; flex-direction: column; justify-content: space-between; padding: 14px 16px; box-sizing: border-box; transform: rotate(-4deg)">
+        <img src="/_blob/de6061d78067a66bd2d9343a0ad9ec62" alt="" style="height: 40px; width: auto; align-self: flex-start">
+        <span class="m-bebas" style="font-size: 22px; color: #FFFFFF">GIFT CARD</span>
+      </div>
+    </div>
+    </sc-if>
+    <div style="flex: 1; min-height: 0; padding: 20px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box">
+      <span style="align-self: flex-start; font-size: 10px; font-weight: 700; letter-spacing: 0.14em; color: #A82B1B; background: #FBEAE7; padding: 5px 9px; border-radius: 999px">{{promo.tag}}</span>
+      <h2 class="m-bebas" style="margin: 0; font-size: 32px; line-height: 0.95; color: #141714">{{promo.title}}</h2>
+      <div style="display: flex; align-items: baseline; gap: 10px; min-height: 22px"><span style="font-size: 14px; font-weight: 600">{{promo.sub}}</span><span class="m-bebas" style="font-size: 30px; line-height: 1; color: {{accent}}">{{promo.price}}</span></div>
+      <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #3B3F42">
+        <sc-for list="{{promo.bullets}}" as="b" hint-placeholder-count="4"><li>✓ {{b.text}}</li></sc-for>
+      </ul>
+      <div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px">
+        <a href="https://app-myredtail-test.azurewebsites.net/account/schedule" target="_blank" rel="noopener" style="display: flex; align-items: center; justify-content: center; background: {{accent}}; color: #FFFFFF; text-decoration: none; font-weight: 600; font-size: 14px; border-radius: 4px; min-height: 44px">{{promo.primary}}</a>
+        <a href="#" style="display: flex; align-items: center; justify-content: center; color: #141714; text-decoration: none; font-weight: 600; font-size: 14px; border-radius: 4px; border: 1px solid #C9CED4; min-height: 44px; box-sizing: border-box">{{promo.secondary}}</a>
+      </div>
+    </div>
+  </div>
+  <div style="display: flex; align-items: center; justify-content: center; gap: 14px; padding-top: 14px">
+    <button type="button" class="m-arrow" aria-label="Previous promotion" onClick="{{promoPrev}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#26292B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></button>
+    <div role="group" aria-label="Choose promotion" style="display: flex; gap: 6px">
+      <sc-for list="{{promoDots}}" as="d" hint-placeholder-count="3"><button type="button" aria-label="{{d.label}}" aria-current="{{d.current}}" onClick="{{d.pick}}" style="width: 24px; height: 24px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="{{d.style}}"></span></button></sc-for>
+    </div>
+    <button type="button" class="m-arrow" aria-label="Next promotion" onClick="{{promoNext}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#26292B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"></path></svg></button>
+  </div>
+</section>
+
+<!-- AT REDTAIL (5 cards, no CTA lines) -->
+<section style="padding: 48px 0 48px; display: flex; flex-direction: column; gap: 18px">
+  <div style="display: flex; align-items: flex-end; justify-content: space-between; padding: 0 20px">
+    <h2 class="m-bebas" style="margin: 0; font-size: 37px; line-height: 1; color: #141714">AT REDTAIL</h2>
+    <div style="display: flex; gap: 8px">
+      <button type="button" class="m-arrow" aria-label="Previous" onClick="{{prev}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#26292B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></button>
+      <button type="button" class="m-arrow" aria-label="Next" onClick="{{next}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#26292B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"></path></svg></button>
+    </div>
+  </div>
+  <div ref="{{trackRef}}" class="m-track">
+    <sc-for list="{{tiles}}" as="t" hint-placeholder-count="5">
+      <a href="#" class="m-tile">
+        <img src="{{t.img}}" alt="{{t.alt}}">
+        <span aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12,13,15,0.75) 0%, rgba(12,13,15,0.2) 40%, rgba(12,13,15,0.1) 52%, rgba(12,13,15,0.6) 75%, rgba(12,13,15,0.9) 100%)"></span>
+        <span class="m-bebas" style="position: relative; padding: 20px 20px 0; font-size: 30px; line-height: 0.95; color: #FFFFFF">{{t.title}}</span>
+        <span style="position: relative; margin-top: auto; padding: 0 20px 20px; font-size: 14px; line-height: 1.45; color: #F2F5F7">{{t.body}}</span>
+      </a>
+    </sc-for>
+  </div>
+</section>
+
+<!-- VISIT -->
+<section style="background: #F2F5F7; border-top: 1px solid #D8DDE2; padding: 48px 16px 56px; display: flex; flex-direction: column; gap: 14px">
+  <h2 class="m-bebas" style="margin: 0 0 6px; font-size: 42px; line-height: 1; color: #141714">VISIT REDTAIL</h2>
+  <sc-for list="{{visit}}" as="v" hint-placeholder-count="5">
+    <div class="m-visit">
+      <span aria-hidden="true" style="flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; background: #FBEAE7; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A82B1B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{v.icon}}"></path></svg></span>
+      <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+        <span class="m-bebas" style="font-size: 24px; line-height: 1; color: #141714">{{v.title}}</span>
+        <span style="font-size: 14px; line-height: 1.45; color: #3B3F42">{{v.body}}</span>
+        <sc-if value="{{v.hasLink}}" hint-placeholder-val="{{false}}"><a href="{{v.href}}" target="_blank" rel="noopener" style="font-size: 14px; font-weight: 600; text-decoration: none; padding: 4px 0">{{v.link}} →</a></sc-if>
+      </span>
+    </div>
+  </sc-for>
+</section>
+
+<!-- FOOTER (Option B2 style) -->
+<footer style="background: #16181A; color: #D5D2CD">
+  <div style="padding: 36px 20px 28px; display: flex; flex-direction: column; gap: 20px">
+    <img src="/_blob/de6061d78067a66bd2d9343a0ad9ec62" alt="Redtail Golf Center" style="height: 52px; width: auto; align-self: flex-start">
+    <nav aria-label="Footer" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; font-size: 15px">
+      <a href="#" style="color: #FFFFFF; text-decoration: none; padding: 10px 0">Contact us</a>
+      <a href="#" style="color: #FFFFFF; text-decoration: none; padding: 10px 0">Management</a>
+      <a href="#" style="color: #FFFFFF; text-decoration: none; padding: 10px 0">Employment</a>
+      <a href="#" style="color: #FFFFFF; text-decoration: none; padding: 10px 0">Directions</a>
+      <a href="https://app-myredtail-test.azurewebsites.net/account/schedule" target="_blank" rel="noopener" style="color: #FFFFFF; text-decoration: none; padding: 10px 0">Log In</a>
+      <a href="#" style="color: #FFFFFF; text-decoration: none; padding: 10px 0">Instagram</a>
+    </nav>
+    <p style="margin: 0; padding-top: 16px; border-top: 1px solid #33373C; font-size: 12px; line-height: 1.6; color: #A9A6A1">© RYG Golf, LLC · 8200 SW Scholls Ferry Road, Beaverton, OR 97008 · 503-646-5166</p>
+  </div>
+</footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#C0281B","options":["#C0281B","#B42F1E","#3A4046"]},"$preview":{"width":390,"height":3300}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { promo: 0, menu: false };
+    this.videoRef = (el) => { if (el) { el.defaultPlaybackRate = 0.6; el.playbackRate = 0.6; } };
+    this.trackRef = (el) => { this._track = el; };
+    this.prev = () => this._step(-1);
+    this.toggleMenu = () => this.setState({ menu: !(this.state && this.state.menu) });
+    this.next = () => this._step(1);
+  }
+  _step(dir) {
+    const t = this._track;
+    if (!t) return;
+    t.scrollBy({ left: dir * 304, behavior: 'smooth' });
+  }
+  renderVals() {
+    const menuOpen = !!(this.state && this.state.menu);
+    const pin = 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z';
+    const promos = [
+      { img: '/_blob/5701122dac5afad9402730a2efdba29a', alt: 'Instructor coaching a small group on the putting green outside the clubhouse', tag: 'CLASSES FORMING NOW', title: 'INTRO TO GOLF CLINICS', sub: '6-class series', price: '$179',
+        bullets: [{ text: 'Classes 7 days a week' }, { text: 'Full-swing & short game' }, { text: "Women's-only clinics" }, { text: 'LPGA & PGA instructors' }],
+        note: 'Have a group? Form your own clinic any time — ask in the clubhouse.', primary: 'Sign up today', secondary: 'View schedule' },
+      { img: '/_blob/93cdb344c7a8e03edb7fc909b7670642', alt: 'Junior golfers huddled with their coach on the range', tag: 'REGISTRATION OPEN', title: 'JUNIOR SUMMER CAMPS', sub: 'Ages 4 to 17', price: '[PRICE]',
+        bullets: [{ text: 'Half-day & full-day camps' }, { text: 'June through August' }, { text: 'Save $30 on each extra camp' }, { text: 'U.S. Kids Golf certified coaches' }],
+        note: 'Register and manage every camper from one MyRedTail account.', primary: 'Register now', secondary: 'See camp dates' },
+      { isGift: true, img: '', alt: '', tag: 'GIFT CARDS', title: 'GIVE THE GIFT OF GOLF', sub: 'Any amount', price: '',
+        bullets: [{ text: 'Lessons & clinics' }, { text: 'Custom fitting' }, { text: 'The range & the course' }, { text: 'The pro shop' }],
+        note: 'Good for everything at Redtail. Buy online or in the pro shop.', primary: 'Purchase gift card', secondary: 'Visit the pro shop' }
+    ].map((x) => Object.assign({ isGift: false }, x, { hasPhoto: !x.isGift }));
+    const i = (this.state && this.state.promo) || 0;
+    const go = (d) => () => this.setState({ promo: (i + d + promos.length) % promos.length });
+    return { menuOpen, menuClosed: !menuOpen, menuExpanded: menuOpen ? 'true' : 'false', menuLabel: menuOpen ? 'Close menu' : 'Open menu', toggleMenu: this.toggleMenu, 
+      accent: this.props.accent ?? '#C0281B',
+      trackRef: this.trackRef, prev: this.prev, next: this.next,
+      menuTop: 58, videoRef: this.videoRef,
+      promoDots: promos.map((p, k) => ({ label: 'Show promotion ' + (k + 1), current: k === i ? 'true' : 'false', pick: () => this.setState({ promo: k }), style: 'display: block; height: 7px; border-radius: 999px; ' + (k === i ? 'width: 20px; background: #26292B' : 'width: 7px; background: #B9BFC5') })),
+      promo: promos[i], promoCount: (i + 1) + '/' + promos.length, promoPrev: go(-1), promoNext: go(1),
+      tiles: [
+        { img: '/_blob/877e2b5abfb6e4e3963bfe2bb09b383d', alt: 'Golfer finishing a drive on the tee at sunset', title: 'OUR INSTRUCTORS', body: 'PGA, LPGA and RYG-certified pros who teach every level.' },
+        { img: '/_blob/532d77abb6b4126e50a38ce23a3778e3', alt: 'Driver at address on the fairway', title: 'CUSTOM FITTING', body: 'Golf Digest Best Clubfitters in America, with TrackMan™ 4 ball-flight analysis.' },
+        { img: '/_blob/3524381fec9586f000f1b8801a5d7707', alt: 'Irons laid out on the grass', title: 'LESSONS', body: 'Private lessons and clinics with PGA, LPGA and RYG-certified pros.' },
+        { img: '/_blob/93cdb344c7a8e03edb7fc909b7670642', alt: 'Junior golfers with their coach', title: 'JUNIOR PROGRAMS', body: 'Junior club, academy, clinics and summer camps for ages 4 to 17.' },
+        { img: '/_blob/338efdcccdbd8eb450bb11d2e37dc827', alt: 'Golfers on the 11th tee', title: 'TEE TIMES', body: 'Play the course and practice range, open dawn until 10pm daily.' }
+      ],
+      visit: [
+        { title: 'VISIT US', body: '8200 SW Scholls Ferry Road, Beaverton, OR 97008', icon: pin, hasLink: true, link: 'Get directions', href: 'https://maps.google.com/?q=8200+SW+Scholls+Ferry+Road+Beaverton+OR+97008' },
+        { title: 'HOURS', body: 'Dawn until 10pm daily', icon: 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0', hasLink: false },
+        { title: 'CALL', body: '503-646-5166', icon: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2', hasLink: true, link: 'Call now', href: 'tel:5036465166' },
+        { title: 'EMAIL', body: 'customers@ryggolf.com', icon: 'M3 7l9 6 9-6M3 5h18v14H3z', hasLink: true, link: 'Send an email', href: 'mailto:customers@ryggolf.com' },
+        { title: 'REVIEWS', body: 'See what golfers say about Redtail.', icon: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z', hasLink: true, link: 'Read our Google reviews', href: '#' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
