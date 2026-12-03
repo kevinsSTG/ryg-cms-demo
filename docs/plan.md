@@ -1,0 +1,259 @@
+# Project plan
+
+Written 2026-12-02 at the end of planning, before any code existed. Vocabulary is defined in [`CONTEXT.md`](../CONTEXT.md). The reasoning behind the larger decisions is in [`docs/adr/`](./adr/); this file holds scope, the design source, the content model sketch and the build order.
+
+## What we are building
+
+A demo of a marketing landing page for Redtail Golf Center (RYG Golf, LLC) driven by a custom admin. An editor can:
+
+- edit the seasonal strip, turn it on or off, and give it a schedule;
+- edit the hero headline and hero buttons, and replace the hero background;
+- edit promo slides, turn them on or off, reorder them, and schedule them;
+- edit tiles, turn them on or off, reorder them, and replace their images and alt text;
+- preview every change before publishing it.
+
+It starts as a demo. Some of the code may carry into the real build, which is planned for Azure.
+
+### Demo script
+
+The design contains the same page in three content states. The demo is moving the site between them from the admin, with no code change:
+
+1. The published page matches the **Option 1** artboard.
+2. Drag the gift card slide to first place. The preview matches the **Giftcard** artboard. Publish.
+3. Enable the sale slide with a schedule ending December 24 and turn the seasonal strip off. The preview matches the **Holiday sale** artboard. Set the preview date to December 26 and the sale is gone. Publish.
+4. Replace a tile's image, set its alt text and focal point.
+5. Revert, then demo reset.
+
+## Stack
+
+Versions are the latest published on 2026-12-02; the machine has Node 22.19.0 and pnpm 10.34.9.
+
+| Part | Choice | Version seen |
+|---|---|---|
+| Framework | Next.js, App Router, TypeScript, one app | next 16.5.0, react 19.3.1 |
+| Styling | Tailwind, no shadcn/ui (ADR-0007) | tailwindcss 4.3.5 |
+| Database | SQLite through Drizzle (ADR-0006) | drizzle-orm 0.45.4, drizzle-kit 0.31.11, better-sqlite3 13.2.0 |
+| Schema and validation | Zod | zod 4.6.7 |
+| Reordering | dnd-kit | @dnd-kit/core 6.3.1 |
+| Image resizing | sharp | sharp 0.35.6 |
+
+The SQLite driver and the dnd-kit package flavour are not decided; pick at scaffold time.
+
+## Design source
+
+The design is a Design canvas artifact titled "Redtail Landing Refresh".
+
+- Kevin's readable copy: https://claude.ai/artifact/9oRFJyk1XzX5oh8SiYH7RE (version `1796255194-0901` was read on 2026-12-02).
+- The original, https://claude.ai/artifact/2apqKdoNfyy2TFLzMi6cSZ, is owned by someone else and could not be read.
+
+Kevin chose **Option 1**. The canvas has 14 artboards; only these five matter. They live under `project/` in the artifact:
+
+| Artboard title | File | Use it for |
+|---|---|---|
+| Option 1 | `project/Alt.dc.html` | The source of truth for the desktop layout (1440px). Seasonal strip on; slides in the order clinics, junior camps, gift card. |
+| Option 1 - Giftcard | `project/Option1B.dc.html` | The slide order only: gift card first. Its hero and top area are an older treatment and must not be ported. |
+| Option 1 - Holiday sale | `project/Option1C.dc.html` | The sale slide (first in the carousel), the taller carousel, and the sale details markup. The seasonal strip is absent in this state. |
+| Option 1 - Holiday sale (modal) | `project/Option1CDetails.dc.html` | The same page with sale details open. |
+| Option 1 — Mobile | `project/Option1Mobile.dc.html` | The 390px layout. |
+
+In Claude Code, read them with the Artifact tool: `action: "read"`, the copy's URL, and `paths` set to the file list. Fetch a media file by passing its 32-character id as `path`.
+
+### Format notes
+
+- `.dc.html` is a design component format, not a web page to copy verbatim. Styles are inline on every element, with a small `<style>` block for hover states and a few helper classes.
+- `{{name}}` placeholders are filled by a `renderVals()` method in a script block at the bottom of each file. `<sc-if>` and `<sc-for>` are conditionals and loops. The promo slide data is in that script block, not in the markup.
+- Fonts (Google Fonts): Bebas Neue, Cormorant Garamond italic 500, Inter 400–700.
+- Colours: accent `#C0281B`; link red `#A82B1B` (hover `#7E1F13`); ink `#141714` and `#26292B`; near-black `#16181A`; slate `#3A4046`; page background `#F2F5F7`; borders `#C9CED4` and `#D8DDE2`; muted text `#5A5E61` and `#5C6166`.
+
+### Sections of Option 1, top to bottom
+
+| Section | Content in the design | In the admin for the demo |
+|---|---|---|
+| Seasonal strip | Pill label "Holiday sale", message, link "See the sale" | Edit, enabled, schedule |
+| Top bar and slide-out menu | Menu button, logo and "RedTail" wordmark, award line; 12 menu links | Fixed in code |
+| Hero | Blurred looping video with poster, headline "Raise Your Game™", three hero buttons | Headline and buttons editable; background replaceable |
+| Promo carousel | Three promo slides shown one at a time, arrows and dots | Edit, enabled, reorder, schedule |
+| Tile row ("At Redtail") | Five tiles: image, title, one-line description, link | Edit, enabled, reorder, image and alt text |
+| Visit strip | Address, hours, phone, email, reviews | Fixed in code |
+| Footer | Logo, six links, copyright line | Fixed in code |
+
+The right-hand column was proposed by Claude and not discussed further.
+
+### Things in the design that affect the build
+
+- **Three slide layouts.** Standard slide, gift card slide (the illustrated card is drawn in markup, not an uploaded image) and sale slide.
+- **Carousel height depends on content.** The carousel is 360px tall in Option 1 and 548px for every slide when a sale slide is present. Decide the rule when porting; "as tall as the tallest visible slide layout" matches the artboards.
+- **The sale appears in two places with different copy.** The sale slide shows three offers with short text; sale details shows the same three offers with longer text, in a different order, and a slightly different figure ("50%" versus "50% BONUS").
+- **Sale details is structured content.** Header pill and date line, title, introduction, three offers, two sections each with a heading and bullet list, printable coupons, fine print, and a contact footer with two buttons.
+- **The hero is a video, not an image.** It is decorative (`aria-hidden`), blurred, and plays at 0.6× speed. It has no alt text.
+- **Images are hand-cropped.** Photos fill fixed frames with `object-fit: cover`, and the promo photo sets a crop position by hand. Replacing an image needs a focal point.
+- **Zero or one visible slide.** The carousel overlaps the bottom of the hero, and the hero reserves space for it. Decide what happens when no slide is visible, and hide the arrows and dots when only one is.
+- **Placeholders.** `[Sale dates]` in the seasonal strip and `[PRICE]` on the junior camps slide. Most links are `#`. All three hero buttons point at the same test URL, `https://app-myredtail-test.azurewebsites.net/account/schedule`.
+- **Desktop and mobile differ in copy in places.** Tile alt text and the visit strip's link labels are not identical between the two artboards. Use the desktop copy for seed content.
+
+### Media in the design
+
+Referenced as `/_blob/<id>` inside the artifact.
+
+| Id | What it is |
+|---|---|
+| `4f9ab5d49c659daa661d3f666070597c` | Logo mark in the top bar |
+| `de6061d78067a66bd2d9343a0ad9ec62` | Redtail logo: footer and the illustrated gift card |
+| `08594054a000285ee872570bb4de645a` | Hero video |
+| `37150fd5b13bfced69a66d0f101de481` | Hero video poster |
+| `5701122dac5afad9402730a2efdba29a` | Standard slide photo: Intro to Golf Clinics |
+| `93cdb344c7a8e03edb7fc909b7670642` | Junior Summer Camps slide photo and Junior Programs tile |
+| `8c33b8652a2e551c960a2de47cc03bca` | Sale slide photo: the pro shop |
+| `877e2b5abfb6e4e3963bfe2bb09b383d` | Tile: Our Instructors |
+| `532d77abb6b4126e50a38ce23a3778e3` | Tile: Custom Fitting |
+| `3524381fec9586f000f1b8801a5d7707` | Tile: Lessons |
+| `338efdcccdbd8eb450bb11d2e37dc827` | Tile: Tee Times |
+| `ceb68821e5cc6a1bc9b0d3d4def85dea` | Thumbnail in the Giftcard artboard's older hero button. Not needed. |
+
+## Content model sketch
+
+A starting point, not a specification. The Zod schema becomes the source of truth once written (ADR-0002).
+
+```ts
+type Toggle = { id: string; enabled: boolean };
+type Schedule = { startsAt: string | null; endsAt: string | null }; // UTC ISO 8601; null = open-ended
+type Scheduled = Toggle & { schedule: Schedule };
+type Link = { label: string; href: string; newTab: boolean };
+type ImageUse = {
+  mediaId: string;
+  alt: string;                         // required unless decorative
+  decorative: boolean;
+  focalPoint: { x: number; y: number }; // percentages, maps to CSS object-position
+};
+
+type ContentDocument = {
+  schemaVersion: number;
+  seasonalStrip: Scheduled & { pillLabel: string; message: string; link: Link };
+  hero: {
+    headline: string;
+    background:
+      | { kind: "video"; mediaId: string; posterMediaId: string }
+      | { kind: "image"; image: ImageUse };
+    buttons: Array<Toggle & { link: Link }>; // array order is display order
+  };
+  promoCarousel: { slides: PromoSlide[] };   // array order is display order
+  tileRow: { heading: string; tiles: Tile[] };
+};
+
+type PromoSlide = StandardSlide | GiftCardSlide | SaleSlide; // discriminated on `type`
+
+type StandardSlide = Scheduled & {
+  type: "standard";
+  image: ImageUse;
+  tag: string; title: string; subtitle: string; price: string;
+  bullets: string[];                   // up to 4
+  note: string;
+  primary: Link; secondary: Link;
+};
+
+type GiftCardSlide = Scheduled & {
+  type: "giftCard";
+  tag: string; title: string; subtitle: string;
+  bullets: string[]; note: string;
+  primary: Link; secondary: Link;
+};
+
+type SaleSlide = Scheduled & {
+  type: "sale";
+  image: ImageUse;
+  badge: string;                       // "THROUGH DEC. 24"
+  tag: string; title: string;
+  offerHeadline: string;               // "UP TO 50% OFF"
+  offerSubline: string;
+  primary: Link;
+  detailsButtonLabel: string;
+  offers: Offer[];                     // exactly 3 in the design
+  finePrint: string;
+  details: SaleDetails;
+};
+
+type Offer = { figure: string; title: string; summary: string; detail: string; link: Link | null };
+
+type SaleDetails = {
+  dateLine: string;                    // "Now through December 24, 2026"
+  intro: string;
+  sections: Array<{ heading: string; bullets: string[]; footnote: string }>;
+  coupons: Array<{ tag: string; title: string; body: string }>;
+  finePrint: string[];
+};
+
+type Tile = Toggle & { image: ImageUse; title: string; body: string; href: string };
+```
+
+Choices embedded in the sketch, all proposed by Claude:
+
+- The seasonal strip and each promo slide carry their own schedule. Sale details belongs to its sale slide. A single "campaign" switch that drives the strip and a slide together is a possible later refinement.
+- Tiles and hero buttons can be turned off but are not scheduled.
+- Alt text and focal point belong to the use of an image, not to the media file.
+
+## Admin and preview
+
+- **Layout.** Split screen: the form on the left, an iframe of the real landing page rendered from the draft on the right. An iframe is required because the page's breakpoints respond to the iframe's width, so phone, tablet and desktop toggles show the real layout.
+- **Saving.** Edits autosave to the draft after a short pause, then the iframe refreshes. Saving never changes what visitors see.
+- **Publishing.** One Publish button for the whole page, plus Revert and Demo reset.
+- **Preview date.** A control that sets the moment the preview pretends it is.
+- **Item state.** Each scheduled item shows its state at the preview date: visible, off, starts later, or ended.
+- **Slide forms.** The form's fields change with the slide's layout.
+- **Guardrails.** Required fields, character limits taken from what the design can hold, and minimum and maximum counts. Alt text is required unless the image is marked decorative.
+
+## Media
+
+- Images are resized on upload and their dimensions stored, to prevent layout shift.
+- Video is stored as uploaded, with a size limit and no processing.
+- Media that is in use cannot be deleted.
+- The design's media is downloaded into the repo and loaded as seed media.
+
+## Planned for, not built
+
+| Concern | In the demo | Later | The seam built now |
+|---|---|---|---|
+| Auth and roles | A fixed demo editor who can do everything | Sign-in (expected Entra ID); editor versus publisher | `requireEditor()` on every write and draft read; a separate check on publish (ADR-0005) |
+| Audit | Not shown in the UI | Who changed what | Each published version records editor and time |
+| Media storage | Local folder | Azure Blob Storage | One media-storage module |
+| Database | SQLite file | Postgres or Azure SQL | One content-store module (ADR-0006) |
+| Caching | Rendered on every request | Cache with invalidation on publish and at schedule boundaries | The site reads content through one function (ADR-0004) |
+| Concurrent editing | Last write wins | Conflict detection | None yet |
+
+## Suggested code layout
+
+```
+src/
+  app/
+    (site)/page.tsx          public landing page
+    admin/                   admin UI, including the preview route
+  content/
+    schema.ts                Zod schema for the content document
+    resolve.ts               resolveContent(document, now)
+    store.ts                 draft, publish, revert, reset; the only code that touches the database
+    seed.ts                  seed content
+  media/storage.ts           the only code that touches media files
+  auth/require-editor.ts     requireEditor() and the publish check
+  components/site/           one component per page section
+  components/admin/          form fields, sortable list, preview frame
+```
+
+## Build order
+
+1. **Scaffold and static port.** Create the app. Download the design's media. Port Option 1 to section components with hard-coded seed content, using the Mobile artboard for small screens. Done when the page matches Option 1 at 1440px and the Mobile artboard at 390px.
+2. **Schema, store and resolve.** Write the schema, the tables (draft, published versions, media), the seed, and `resolveContent` with tests. The landing page renders the published version on every request. Done when the three artboard states can be reproduced by changing stored data alone.
+3. **Admin editing.** Forms for the seasonal strip, hero, the three slide layouts and tiles; enable and disable; reorder; guardrails; autosave to the draft. Every write calls `requireEditor()` from the first server function onward.
+4. **Draft, publish and preview.** The split-screen preview, Publish, Revert, and device widths.
+5. **Schedules and media.** Schedule fields, the preview date and item states; upload with resizing, alt text and focal point; image-or-video hero background.
+6. **Demo polish.** Demo reset, and a full run through the demo script.
+
+## Assumptions and open questions
+
+None of these block step 1.
+
+1. **Where the demo runs.** Assumed: locally, or on one machine with a disk. Not confirmed.
+2. **"Customizable admin UI".** Assumed to mean that developers tailor the admin per client in code, not that editors configure it. Kevin was asked and has not answered.
+3. **Production database.** Postgres or Azure SQL (ADR-0006).
+4. **Timezone for schedules.** Assumed `America/Los_Angeles` (ADR-0004).
+5. **Per-item schedules versus a campaign switch.** Per-item is assumed.
+6. **Real content.** Sale dates, the junior camps price, and real link targets are placeholders in the design.
+7. **Glossary.** The terms in `CONTEXT.md` were chosen by Claude from the design's own labels; "banner" and "card" were deliberately retired as ambiguous. Kevin has not reviewed them.

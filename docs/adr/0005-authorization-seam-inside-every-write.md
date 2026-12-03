@@ -1,0 +1,14 @@
+---
+status: accepted
+---
+
+# No auth in the demo, but every write and draft read passes through an authorization seam
+
+Kevin decided not to invest in authentication for the demo, but to plan for it. Every server function that changes content or media, and every read of the draft, calls `requireEditor()` first. In the demo it returns a fixed demo editor; real authentication later replaces the body of that one function (expected: Microsoft Entra ID, since production is planned for Azure). The check sits inside each write, not only on the `/admin` routes, because Next.js server functions are reachable directly over HTTP: protecting the pages alone would leave the writes open.
+
+## Consequences
+
+- `requireEditor()` returning a constant is deliberate, not dead code. Do not remove the calls or collapse them into a single route-level check.
+- Publishing goes through its own check, so an editor/publisher split can be added later without touching call sites.
+- Every published version records who published it and when, from day one, using the editor the seam returns.
+- Until real auth exists, the demo must not be reachable on a public URL: anyone could edit content and upload files. If it has to be shared, add a shared password read from an environment variable first.
